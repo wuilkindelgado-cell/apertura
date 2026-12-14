@@ -312,13 +312,59 @@ function aPrediccion(fila: Fila): Prediccion {
   }
 }
 
+/** Mercados que se muestran en Hoy, en este orden. */
+export const MERCADOS_GLOBALES = [
+  { codigo: "ES=F", nombre: "Futuros ES" },
+  { codigo: "^STOXX50E", nombre: "Euro Stoxx 50" },
+  { codigo: "^N225", nombre: "Nikkei 225" },
+  { codigo: "^GDAXI", nombre: "DAX" },
+] as const
+
+const formatoValor = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 })
+
+/**
+ * Arma la lista de mercados de Hoy a partir de los últimos cierres diarios (ordenados del más
+ * reciente al más antiguo) y de las dos últimas observaciones del bono a 10 años (DGS10, en %).
+ * Para los futuros ES usa, si existen, el precio de la última captura horaria y la variación nocturna
+ * que guardó la predicción premarket: el cierre diario del ES todavía es el de ayer antes de la apertura.
+ */
+export function armarMercados(
+  precios: Array<{ codigo: string; cierre: number }>,
+  bono: number[],
+  es?: { precio?: number; variacionPct?: number },
+): Array<{ nombre: string; valor: string; variacion: number }> {
+  const salida: Array<{ nombre: string; valor: string; variacion: number }> = []
+  for (const mercado of MERCADOS_GLOBALES) {
+    const cierres = precios.filter((p) => p.codigo === mercado.codigo).map((p) => p.cierre)
+    const esFuturos = mercado.codigo === "ES=F"
+    const valor = esFuturos && es?.precio !== undefined ? es.precio : cierres[0]
+    if (valor === undefined) continue
+    const variacion =
+      esFuturos && es?.variacionPct !== undefined
+        ? es.variacionPct
+        : cierres.length >= 2 && cierres[1] !== 0
+          ? (cierres[0] / cierres[1] - 1) * 100
+          : 0
+    salida.push({ nombre: mercado.nombre, valor: formatoValor.format(valor), variacion })
+  }
+  if (bono.length > 0) {
+    salida.push({
+      nombre: "Rend. Tesoro 10a",
+      valor: `${formatoValor.format(bono[0])} %`,
+      // Para un rendimiento, la variación es la diferencia en puntos porcentuales.
+      variacion: bono.length >= 2 ? bono[0] - bono[1] : 0,
+    })
+  }
+  return salida
+}
+
 /** Adaptador de lectura de las tablas y vista publicadas por las migraciones de Supabase. */
 export function datosSupabase(url: string, key: string): FuenteDatos {
   const supabase: SupabaseClient = createClient(url, key)
   const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
     const { data, error } = await supabase
       .from("prediccion")
-      .select("*, serie:serie_id(codigo), modelo:modelo_id(acierto_backtest)")
+      .select("*, serie:serie_id!inner(codigo), modelo:modelo_id(acierto_backtest)")
       .eq("momento", momento)
       .eq("serie.codigo", activo)
       .order("fecha_objetivo", { ascending: false })
@@ -327,19 +373,61 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
     if (error) throw error
     return data as unknown as Fila | null
   }
+  const obtenerMercados = async (premarket: Fila | null) => {
+    const [precios, bono, puntual] = await Promise.all([
+      supabase
+        .from("precio_diario")
+        .select("fecha, cierre, serie:serie_id!inner(codigo)")
+        .in(
+          "serie.codigo",
+          MERCADOS_GLOBALES.map((m) => m.codigo),
+        )
+        .order("fecha", { ascending: false })
+        .limit(60),
+      supabase
+        .from("observacion")
+        .select("fecha, valor, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", "DGS10")
+        .order("fecha", { ascending: false })
+        .limit(2),
+      supabase
+        .from("precio_puntual")
+        .select("precio, capturado_en, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", "ES=F")
+        .order("capturado_en", { ascending: false })
+        .limit(1),
+    ])
+    for (const respuesta of [precios, bono, puntual]) if (respuesta.error) throw respuesta.error
+    const filasPrecios = (precios.data ?? []) as unknown as Fila[]
+    const factores = (premarket?.factores ?? {}) as Fila
+    const ultimoEs = ((puntual.data ?? []) as unknown as Fila[])[0]
+    return armarMercados(
+      filasPrecios.map((f) => ({
+        codigo: String((f.serie as Fila | null)?.codigo),
+        cierre: numero(f.cierre),
+      })),
+      ((bono.data ?? []) as unknown as Fila[]).map((f) => numero(f.valor)),
+      {
+        precio: ultimoEs ? numero(ultimoEs.precio) : undefined,
+        variacionPct:
+          factores.es_overnight_pct === undefined ? undefined : numero(factores.es_overnight_pct),
+      },
+    )
+  }
   return {
     async hoy(activo) {
       const [preFila, nocheFila] = await Promise.all([
         obtenerPrediccion(activo, "premarket"),
         obtenerPrediccion(activo, "nocturna"),
       ])
+      const mercados = await obtenerMercados(preFila)
       return {
         activo,
         premarket: aPrediccion(preFila ?? nocheFila ?? {}),
         nocturna: aPrediccion(nocheFila ?? preFila ?? {}),
         metodo: "Señal: futuros ES (variación nocturna)",
         aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
-        mercados: [],
+        mercados,
       }
     },
     async explicacion(prediccionId) {
@@ -360,7 +448,7 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
     async historial(activo) {
       const { data, error } = await supabase
         .from("v_acierto")
-        .select("*, serie:serie_id(codigo)")
+        .select("*, serie:serie_id!inner(codigo)")
         .eq("serie.codigo", activo)
         .eq("momento", "premarket")
         .order("fecha", { ascending: false })
