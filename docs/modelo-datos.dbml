@@ -82,23 +82,27 @@ Table observacion {
 Table subasta_tesoro {
   id bigint [pk, increment]
   fecha date [not null]
-  tipo text [note: 'bill | note | bond | TIPS']
+  cusip text [note: 'identificador del valor del Tesoro']
+  tipo text [note: 'bill | note | bond | TIPS | FRN']
   plazo text
   monto_ofrecido numeric
   tasa_alta numeric
   bid_to_cover numeric
   pct_indirectos numeric
+  indexes { (cusip, fecha) [unique] }
 }
 
 Table evento_economico {
   id bigint [pk, increment]
   fecha_hora timestamptz [not null]
   nombre text [not null]
-  tipo text [note: 'fomc | cpi | empleo | pib | subasta | discurso']
+  tipo text [note: 'fomc | cpi | empleo | pib | pce | ppi | otro | subasta | discurso']
   importancia smallint [note: '1 a 3']
   previsto text
   real text
   anterior text
+  fuente text
+  indexes { (fecha_hora, nombre) [unique] }
 }
 
 Table modelo {

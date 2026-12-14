@@ -3,7 +3,13 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from apertura.db import registrar_ejecucion, upsert_observaciones, upsert_precios_diarios
+from apertura.db import (
+    registrar_ejecucion,
+    upsert_eventos,
+    upsert_observaciones,
+    upsert_precios_diarios,
+    upsert_subastas,
+)
 
 
 @pytest.mark.integracion
@@ -46,3 +52,45 @@ def test_registrar_ejecucion_guarda_ok_y_error(conexion_integracion) -> None:
     assert filas[0] == ("correcta", "ok", 7, None)
     assert filas[1][0:3] == ("fallida", "error", 0)
     assert "fallo esperado" in filas[1][3]
+
+
+@pytest.mark.integracion
+def test_upserts_de_subastas_y_eventos_son_idempotentes(conexion_integracion) -> None:
+    subastas = pd.DataFrame(
+        [
+            {
+                "fecha": date(2026, 1, 2),
+                "tipo": "FRN",
+                "plazo": "2-Year",
+                "monto_ofrecido": 100,
+                "tasa_alta": 4.2,
+                "bid_to_cover": 2.5,
+                "pct_indirectos": 45,
+                "cusip": "912000AA1",
+            }
+        ]
+    )
+    eventos = pd.DataFrame(
+        [
+            {
+                "fecha_hora": "2026-01-02T14:00:00+00:00",
+                "nombre": "Evento de prueba",
+                "tipo": "pce",
+                "importancia": 3,
+                "previsto": "0.2%",
+                "real": None,
+                "anterior": "0.1%",
+                "fuente": "BEA",
+            }
+        ]
+    )
+    assert upsert_subastas(conexion_integracion, subastas) == 1
+    assert upsert_subastas(conexion_integracion, subastas) == 1
+    eventos.loc[0, "real"] = "0.3%"
+    assert upsert_eventos(conexion_integracion, eventos) == 1
+    assert upsert_eventos(conexion_integracion, eventos) == 1
+    with conexion_integracion.cursor() as cursor:
+        cursor.execute("select count(*), max(tipo) from subasta_tesoro")
+        assert cursor.fetchone() == (1, "FRN")
+        cursor.execute("select count(*), max(real), max(fuente) from evento_economico")
+        assert cursor.fetchone() == (1, "0.3%", "BEA")

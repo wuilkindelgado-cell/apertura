@@ -106,3 +106,14 @@ fecha: 2026-12-14
 - **Spread de crédito:** FRED solo publica ~3 años del spread *high yield* de ICE (BAMLH0A0HYM2) por licencia;
   para el backtest se añade BAA10Y (Moody's Baa − 10 años), con historia completa.
 - **Riesgo:** yfinance no es oficial. Si falla tras los reintentos, el job queda en `error` en `ejecucion_pipeline` y se avisa al admin.
+## ADR-015: Fuentes de subastas del Tesoro y del calendario económico
+
+- **Estado:** aceptada (2026-12-14), tras probar cada fuente en vivo.
+- **Subastas:** TreasuryDirect (`TA_WS/securities/auctioned` y `announced`) para lo reciente y lo anunciado, porque está al día;
+  la API Fiscal Data (`auctions_query`) solo para el histórico, porque va ~7 semanas atrasada.
+- **Calendario:** FOMC desde la página de calendarios de la Fed (HTML), BLS (inflación, empleo, PPI, JOLTS) desde su calendario ICS,
+  BEA (PIB, PCE) desde su JSON de fechas, y subastas de 10 y 30 años desde TreasuryDirect.
+- **Descartado:** el endpoint `upcoming_auctions` de Fiscal Data (datos de 2024); la API de fechas de FRED (pide clave).
+- **Limitación:** el ICS de BLS solo trae el año en curso; las fechas del año siguiente aparecen cuando BLS las publica
+  (el job diario las recoge solo).
+- **Riesgo:** el HTML de la Fed puede cambiar de formato; el parseo tiene pruebas con una copia real y el job avisa si no encuentra reuniones.

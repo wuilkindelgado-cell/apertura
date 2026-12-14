@@ -86,6 +86,72 @@ def upsert_observaciones(conn: psycopg.Connection, df: pd.DataFrame) -> int:
     return len(filas)
 
 
+def upsert_subastas(conn: psycopg.Connection, df: pd.DataFrame) -> int:
+    """Inserta o actualiza resultados de subastas identificados por CUSIP y fecha."""
+    columnas = [
+        "fecha",
+        "tipo",
+        "plazo",
+        "monto_ofrecido",
+        "tasa_alta",
+        "bid_to_cover",
+        "pct_indirectos",
+        "cusip",
+    ]
+    filas = _filas(df, columnas)
+    if not filas:
+        return 0
+    consulta = """
+        insert into public.subasta_tesoro
+          (fecha, tipo, plazo, monto_ofrecido, tasa_alta, bid_to_cover, pct_indirectos, cusip)
+        values (%s, %s, %s, %s, %s, %s, %s, %s)
+        on conflict (cusip, fecha) do update set
+          tipo = excluded.tipo,
+          plazo = excluded.plazo,
+          monto_ofrecido = excluded.monto_ofrecido,
+          tasa_alta = excluded.tasa_alta,
+          bid_to_cover = excluded.bid_to_cover,
+          pct_indirectos = excluded.pct_indirectos
+    """
+    with conn.cursor() as cursor:
+        cursor.executemany(consulta, filas)
+    conn.commit()
+    return len(filas)
+
+
+def upsert_eventos(conn: psycopg.Connection, df: pd.DataFrame) -> int:
+    """Inserta o actualiza eventos económicos identificados por momento y nombre."""
+    columnas = [
+        "fecha_hora",
+        "nombre",
+        "tipo",
+        "importancia",
+        "previsto",
+        "real",
+        "anterior",
+        "fuente",
+    ]
+    filas = _filas(df, columnas)
+    if not filas:
+        return 0
+    consulta = """
+        insert into public.evento_economico
+          (fecha_hora, nombre, tipo, importancia, previsto, real, anterior, fuente)
+        values (%s, %s, %s, %s, %s, %s, %s, %s)
+        on conflict (fecha_hora, nombre) do update set
+          tipo = excluded.tipo,
+          importancia = excluded.importancia,
+          previsto = excluded.previsto,
+          real = excluded.real,
+          anterior = excluded.anterior,
+          fuente = excluded.fuente
+    """
+    with conn.cursor() as cursor:
+        cursor.executemany(consulta, filas)
+    conn.commit()
+    return len(filas)
+
+
 def insertar_precio_puntual(
     conn: psycopg.Connection, serie_id: int, capturado_en: datetime, precio: float
 ) -> int:

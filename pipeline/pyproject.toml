@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.27",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
+    "beautifulsoup4>=4.15.0",
 ]
 
 [dependency-groups]
