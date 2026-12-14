@@ -30,6 +30,7 @@ def _tabla(datos: pd.DataFrame) -> str:
         "auc",
         "brier",
         "cobertura_80",
+        "cobertura_80_sin_conformal",
         "ancho_medio",
         "acierto_siempre_alza",
         "acierto_ayer",
@@ -37,8 +38,8 @@ def _tabla(datos: pd.DataFrame) -> str:
     ]
     salida = [
         "| Período | Modelo | Días | Señal | Acierto (IC 95 %) | AUC | Brier | "
-        "Cobertura 80 % | Ancho | Siempre alza | Ayer | Futuros |",
-        "|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|",
+        "Cobertura CQR 80 % | Sin CQR | Ancho | Siempre alza | Ayer | Futuros |",
+        "|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for _, fila in datos.reindex(columns=columnas).iterrows():
         ic = f"{_porcentaje(fila.ic95_inferior)}–{_porcentaje(fila.ic95_superior)}"
@@ -51,6 +52,7 @@ def _tabla(datos: pd.DataFrame) -> str:
             _numero(fila.auc),
             _numero(fila.brier),
             _porcentaje(fila.cobertura_80),
+            _porcentaje(fila.cobertura_80_sin_conformal),
             _porcentaje(fila.ancho_medio),
             _porcentaje(fila.acierto_siempre_alza),
             _porcentaje(fila.acierto_ayer),
@@ -90,6 +92,7 @@ def escribir_informe(
     resumenes: dict[tuple[str, str], pd.DataFrame],
     duracion: float,
     nota_ejecucion: str | None = None,
+    selecciones: dict[str, dict[str, object]] | None = None,
 ) -> None:
     """Escribe una nota Obsidian honesta a partir de métricas ya calculadas."""
     secciones: list[str] = [
@@ -118,6 +121,29 @@ def escribir_informe(
             secciones.extend(
                 ["", f"### {titulo_objetivo}", "", _tabla(datos), "", f"Conclusión: {_conclusion(datos)}"]
             )
+    secciones.extend(["", "## Qué usa la app", ""])
+    if selecciones:
+        secciones.extend(
+            [
+                "La selección exige que el modelo supere a la mejor línea base en los mismos días con señal "
+                "y que el límite inferior del IC 95 % de Wilson también la supere.",
+                "",
+                "| Objetivo y momento | Elección | Evidencia |",
+                "|---|---|---|",
+            ]
+        )
+        for clave, seleccion in selecciones.items():
+            if not seleccion:
+                secciones.append(f"| {clave} | Sin decisión | No hubo días comparables. |")
+                continue
+            evidencia = (
+                f"modelo {_porcentaje(seleccion['acierto_modelo'])}; "
+                f"base {_porcentaje(seleccion['acierto_linea_base'])}; "
+                f"IC inferior {_porcentaje(seleccion['ic95_inferior_modelo'])}."
+            )
+            secciones.append(f"| {clave} | {seleccion['elegido']} | {evidencia} |")
+    else:
+        secciones.append("Se generará al ejecutar el CLI del backtest.")
     secciones.extend(
         [
             "",

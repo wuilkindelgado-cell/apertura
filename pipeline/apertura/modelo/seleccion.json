@@ -1,0 +1,50 @@
+{
+  "voo:nocturna": {
+    "elegido": "baseline_siempre_alza",
+    "modelo": "lightgbm_calibrado",
+    "linea_base": "baseline_siempre_alza",
+    "dias": 1664,
+    "acierto_modelo": 0.5691105769230769,
+    "acierto_linea_base": 0.5691105769230769,
+    "ic95_inferior_modelo": 0.5451850912907165,
+    "ic95_superior_modelo": 0.5927177044358206,
+    "supera_linea_base": false,
+    "ic_supera_linea_base": false
+  },
+  "es_proxy:nocturna": {
+    "elegido": "baseline_siempre_alza",
+    "modelo": "lightgbm_calibrado",
+    "linea_base": "baseline_siempre_alza",
+    "dias": 1573,
+    "acierto_modelo": 0.5588048315321043,
+    "acierto_linea_base": 0.5588048315321043,
+    "ic95_inferior_modelo": 0.5341536250221373,
+    "ic95_superior_modelo": 0.5831695205389642,
+    "supera_linea_base": false,
+    "ic_supera_linea_base": false
+  },
+  "voo:premarket": {
+    "elegido": "baseline_futuros",
+    "modelo": "sigue_futuros_lightgbm_calibrado",
+    "linea_base": "baseline_futuros",
+    "dias": 487,
+    "acierto_modelo": 0.8542094455852156,
+    "acierto_linea_base": 0.8542094455852156,
+    "ic95_inferior_modelo": 0.8200950855447748,
+    "ic95_superior_modelo": 0.8827795266139131,
+    "supera_linea_base": false,
+    "ic_supera_linea_base": false
+  },
+  "es_proxy:premarket": {
+    "elegido": "baseline_futuros",
+    "modelo": "sigue_futuros_lightgbm_calibrado",
+    "linea_base": "baseline_futuros",
+    "dias": 487,
+    "acierto_modelo": 0.8562628336755647,
+    "acierto_linea_base": 0.8562628336755647,
+    "ic95_inferior_modelo": 0.8223136451569947,
+    "ic95_superior_modelo": 0.8846356024344973,
+    "supera_linea_base": false,
+    "ic_supera_linea_base": false
+  }
+}

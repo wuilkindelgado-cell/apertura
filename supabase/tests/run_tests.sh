@@ -12,13 +12,17 @@ trap limpiar EXIT
 limpiar
 docker run -d --rm --name "$contenedor" -e POSTGRES_PASSWORD=test postgres:16 >/dev/null
 
-for intento in $(seq 1 30); do
-  if docker exec "$contenedor" pg_isready -U postgres >/dev/null 2>&1; then
+# La imagen oficial arranca un servidor temporal para inicializarse y luego lo reinicia: pg_isready puede decir
+# "listo" durante el temporal. Se espera el mensaje de fin de inicialización y después una consulta real.
+for intento in $(seq 1 60); do
+  if docker logs "$contenedor" 2>&1 | grep -q "PostgreSQL init process complete" \
+    && docker exec "$contenedor" psql -U postgres -tAc "select 1" >/dev/null 2>&1; then
     break
   fi
   sleep 1
-  if [ "$intento" -eq 30 ]; then
+  if [ "$intento" -eq 60 ]; then
     echo "PostgreSQL no estuvo listo a tiempo." >&2
+    docker logs "$contenedor" 2>&1 | tail -20 >&2
     exit 1
   fi
 done

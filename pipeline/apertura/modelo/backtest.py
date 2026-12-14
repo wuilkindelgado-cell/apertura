@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import time as reloj
@@ -38,6 +39,16 @@ class Pliegue:
     etiqueta: str
     entrenamiento: np.ndarray
     prueba: np.ndarray
+
+
+@dataclass(frozen=True)
+class ParametrosModelo:
+    """Hiperparametros reproducibles; las pruebas pueden usar pocos arboles."""
+
+    n_estimators: int = 300
+    learning_rate: float = 0.03
+    num_leaves: int = 15
+    min_child_samples: int = 50
 
 
 def columnas_features(dataset: pd.DataFrame) -> list[str]:
@@ -115,12 +126,12 @@ def _calibrador_temporal(modelo: LGBMClassifier, y: pd.Series) -> CalibratedClas
     return CalibratedClassifierCV(modelo, method="sigmoid", cv=cv, ensemble=True)
 
 
-def _modelo_lgbm() -> LGBMClassifier:
+def _modelo_lgbm(parametros: ParametrosModelo) -> LGBMClassifier:
     return LGBMClassifier(
-        n_estimators=300,
-        learning_rate=0.03,
-        num_leaves=15,
-        min_child_samples=50,
+        n_estimators=parametros.n_estimators,
+        learning_rate=parametros.learning_rate,
+        num_leaves=parametros.num_leaves,
+        min_child_samples=parametros.min_child_samples,
         subsample=0.8,
         colsample_bytree=0.8,
         random_state=SEMILLA,
@@ -129,15 +140,15 @@ def _modelo_lgbm() -> LGBMClassifier:
     )
 
 
-def _modelos_rango() -> dict[float, LGBMRegressor]:
+def _modelos_rango(parametros: ParametrosModelo) -> dict[float, LGBMRegressor]:
     return {
         alpha: LGBMRegressor(
             objective="quantile",
             alpha=alpha,
-            n_estimators=300,
-            learning_rate=0.03,
-            num_leaves=15,
-            min_child_samples=50,
+            n_estimators=parametros.n_estimators,
+            learning_rate=parametros.learning_rate,
+            num_leaves=parametros.num_leaves,
+            min_child_samples=parametros.min_child_samples,
             subsample=0.8,
             colsample_bytree=0.8,
             random_state=SEMILLA,
@@ -156,8 +167,63 @@ def ordenar_cuantiles(
     return ordenados[:, 0], ordenados[:, 1], ordenados[:, 2]
 
 
+def cuantil_cqr(errores: np.ndarray, cobertura: float = 0.8) -> float:
+    """Cuantil conformal finito: rango ceil((n + 1) * cobertura) / n."""
+    limpios = np.sort(np.asarray(errores, dtype=float)[np.isfinite(errores)])
+    if not len(limpios):
+        return 0.0
+    indice = min(int(np.ceil((len(limpios) + 1) * cobertura)), len(limpios)) - 1
+    return float(limpios[indice])
+
+
+def aplicar_cqr(
+    p10: np.ndarray,
+    p90: np.ndarray,
+    y_calibracion: np.ndarray,
+    p10_calibracion: np.ndarray,
+    p90_calibracion: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Ensancha un intervalo cuantílico con residuos de la calibración temporal."""
+    errores = np.maximum(p10_calibracion - y_calibracion, y_calibracion - p90_calibracion)
+    q = cuantil_cqr(errores)
+    return p10 - q, p90 + q, q
+
+
+def _particion_cqr(entrenamiento: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Deja el último 20 % temporal solo para calibrar el intervalo."""
+    corte = max(1, int(np.floor(len(entrenamiento) * 0.8)))
+    return entrenamiento.iloc[:corte], entrenamiento.iloc[corte:]
+
+
+def _features_sigue_futuros(datos: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    """Añade las dos transformaciones de futuros sin alterar las features generales."""
+    salida = datos.loc[:, columnas].copy()
+    overnight = pd.to_numeric(datos["es_overnight"], errors="coerce")
+    volatilidad = pd.to_numeric(
+        datos.get("volatilidad_20d_voo", pd.Series(np.nan, index=datos.index)), errors="coerce"
+    )
+    salida["abs_es_overnight"] = overnight.abs()
+    salida["es_overnight_sobre_volatilidad_20d"] = overnight / volatilidad.replace(0, np.nan)
+    return salida
+
+
+def objetivo_sigue_futuros(gap_pct: pd.Series, es_overnight: pd.Series) -> pd.Series:
+    """Uno cuando la apertura observada conserva el signo de los futuros."""
+    return (np.sign(gap_pct.astype(float)) == np.sign(es_overnight.astype(float))).astype(int)
+
+
+def probabilidad_alza_sigue_futuros(p_sigue: np.ndarray, es_overnight: pd.Series) -> np.ndarray:
+    """Convierte P(seguir futuros) a P(apertura al alza)."""
+    return np.where(es_overnight.to_numpy(dtype=float) > 0, p_sigue, 1 - p_sigue)
+
+
 def _predecir_pliegue(
-    entrenamiento: pd.DataFrame, prueba: pd.DataFrame, objetivo: str, columnas: list[str]
+    entrenamiento: pd.DataFrame,
+    prueba: pd.DataFrame,
+    objetivo: str,
+    columnas: list[str],
+    parametros: ParametrosModelo,
+    incluir_sigue_futuros: bool,
 ) -> pd.DataFrame:
     y_entrenamiento = entrenamiento[f"y_{objetivo}"].astype(int)
     x_entrenamiento, x_prueba = entrenamiento[columnas], prueba[columnas]
@@ -165,14 +231,33 @@ def _predecir_pliegue(
     imputador = _preprocesador_arbol().fit(x_entrenamiento)
     x_entrenamiento_arbol = imputador.transform(x_entrenamiento)
     x_prueba_arbol = imputador.transform(x_prueba)
-    lgbm = _calibrador_temporal(_modelo_lgbm(), y_entrenamiento).fit(x_entrenamiento_arbol, y_entrenamiento)
-    rangos = _modelos_rango()
-    y_rango = entrenamiento[f"gap_pct_{objetivo}"].astype(float)
-    predicciones_rango = []
-    for modelo in rangos.values():
-        modelo.fit(x_entrenamiento_arbol, y_rango)
-        predicciones_rango.append(modelo.predict(x_prueba_arbol))
-    p10, p50, p90 = ordenar_cuantiles(*predicciones_rango)
+    lgbm = _calibrador_temporal(_modelo_lgbm(parametros), y_entrenamiento).fit(
+        x_entrenamiento_arbol, y_entrenamiento
+    )
+
+    # CQR: los cuantiles no ven el último quinto hasta calcular q.
+    ajuste_rango, calibracion_rango = _particion_cqr(entrenamiento)
+    imputador_rango = _preprocesador_arbol().fit(ajuste_rango[columnas])
+    x_ajuste_rango = imputador_rango.transform(ajuste_rango[columnas])
+    x_calibracion_rango = imputador_rango.transform(calibracion_rango[columnas])
+    x_prueba_rango = imputador_rango.transform(x_prueba)
+    modelos_rango = _modelos_rango(parametros)
+    predicciones_prueba: list[np.ndarray] = []
+    predicciones_calibracion: list[np.ndarray] = []
+    y_rango = ajuste_rango[f"gap_pct_{objetivo}"].astype(float)
+    for modelo in modelos_rango.values():
+        modelo.fit(x_ajuste_rango, y_rango)
+        predicciones_prueba.append(modelo.predict(x_prueba_rango))
+        predicciones_calibracion.append(modelo.predict(x_calibracion_rango))
+    p10_sin_conformal, p50, p90_sin_conformal = ordenar_cuantiles(*predicciones_prueba)
+    p10_calibracion, _, p90_calibracion = ordenar_cuantiles(*predicciones_calibracion)
+    p10, p90, _ = aplicar_cqr(
+        p10_sin_conformal,
+        p90_sin_conformal,
+        calibracion_rango[f"gap_pct_{objetivo}"].to_numpy(dtype=float),
+        p10_calibracion,
+        p90_calibracion,
+    )
     comun = prueba[
         [
             "fecha",
@@ -185,6 +270,7 @@ def _predecir_pliegue(
     ].copy()
     comun.columns = ["fecha", "y", "gap_pct", "baseline_siempre_alza", "baseline_ayer", "baseline_futuros"]
     comun["p10"], comun["p50"], comun["p90"] = p10, p50, p90
+    comun["p10_sin_conformal"], comun["p90_sin_conformal"] = p10_sin_conformal, p90_sin_conformal
     salida = []
     for nombre, probabilidades in (
         ("logistica", logistica.predict_proba(x_prueba)[:, 1]),
@@ -194,11 +280,37 @@ def _predecir_pliegue(
         parte["modelo"] = nombre
         parte["prob_alza"] = probabilidades
         salida.append(parte)
+    if incluir_sigue_futuros:
+        x_sigue_entrenamiento = _features_sigue_futuros(entrenamiento, columnas)
+        x_sigue_prueba = _features_sigue_futuros(prueba, columnas)
+        y_sigue = objetivo_sigue_futuros(entrenamiento[f"gap_pct_{objetivo}"], entrenamiento["es_overnight"])
+        for nombre, modelo in (
+            ("sigue_futuros_logistica", _preprocesador_logistico()),
+            ("sigue_futuros_lightgbm_calibrado", _calibrador_temporal(_modelo_lgbm(parametros), y_sigue)),
+        ):
+            if y_sigue.nunique() < 2:
+                p_sigue = np.full(len(prueba), float(y_sigue.iloc[0]))
+            elif nombre.endswith("logistica"):
+                p_sigue = modelo.fit(x_sigue_entrenamiento, y_sigue).predict_proba(x_sigue_prueba)[:, 1]
+            else:
+                imputador_sigue = _preprocesador_arbol().fit(x_sigue_entrenamiento)
+                p_sigue = modelo.fit(imputador_sigue.transform(x_sigue_entrenamiento), y_sigue).predict_proba(
+                    imputador_sigue.transform(x_sigue_prueba)
+                )[:, 1]
+            parte = comun.copy()
+            parte["modelo"] = nombre
+            # Si los futuros caen, seguirlos implica una menor probabilidad de alza.
+            parte["prob_alza"] = probabilidad_alza_sigue_futuros(p_sigue, prueba["es_overnight"])
+            salida.append(parte)
     return pd.concat(salida, ignore_index=True)
 
 
 def ejecutar_backtest(
-    dataset: pd.DataFrame, momento: Momento, objetivo: str, desde: str = "2011-01-01"
+    dataset: pd.DataFrame,
+    momento: Momento,
+    objetivo: str,
+    desde: str = "2011-01-01",
+    parametros: ParametrosModelo | None = None,
 ) -> pd.DataFrame:
     """Evalúa un objetivo mediante pliegues estrictamente posteriores al entrenamiento."""
     requeridas = [f"y_{objetivo}", f"gap_pct_{objetivo}"]
@@ -208,25 +320,69 @@ def ejecutar_backtest(
     if momento == "premarket":
         if "es_overnight" not in datos:
             return pd.DataFrame(
-                columns=["fecha", "y", "gap_pct", "modelo", "prob_alza", "p10", "p50", "p90", "pliegue"]
+                columns=[
+                    "fecha",
+                    "y",
+                    "gap_pct",
+                    "modelo",
+                    "prob_alza",
+                    "p10",
+                    "p50",
+                    "p90",
+                    "p10_sin_conformal",
+                    "p90_sin_conformal",
+                    "pliegue",
+                ]
             )
         datos = datos.dropna(subset=["es_overnight"]).reset_index(drop=True)
     if datos.empty:
         return pd.DataFrame(
-            columns=["fecha", "y", "gap_pct", "modelo", "prob_alza", "p10", "p50", "p90", "pliegue"]
+            columns=[
+                "fecha",
+                "y",
+                "gap_pct",
+                "modelo",
+                "prob_alza",
+                "p10",
+                "p50",
+                "p90",
+                "p10_sin_conformal",
+                "p90_sin_conformal",
+                "pliegue",
+            ]
         )
     columnas = columnas_features(datos)
+    parametros = parametros or ParametrosModelo()
     resultados: list[pd.DataFrame] = []
     for pliegue in generar_pliegues(datos, momento, desde):
         entrenamiento, prueba = datos.iloc[pliegue.entrenamiento], datos.iloc[pliegue.prueba]
         if entrenamiento[f"y_{objetivo}"].nunique() < 2 or len(entrenamiento) < 30:
             continue
-        prediccion = _predecir_pliegue(entrenamiento, prueba, objetivo, columnas)
+        prediccion = _predecir_pliegue(
+            entrenamiento,
+            prueba,
+            objetivo,
+            columnas,
+            parametros,
+            incluir_sigue_futuros=momento == "premarket",
+        )
         prediccion["pliegue"] = pliegue.etiqueta
         resultados.append(prediccion)
     if not resultados:
         return pd.DataFrame(
-            columns=["fecha", "y", "gap_pct", "modelo", "prob_alza", "p10", "p50", "p90", "pliegue"]
+            columns=[
+                "fecha",
+                "y",
+                "gap_pct",
+                "modelo",
+                "prob_alza",
+                "p10",
+                "p50",
+                "p90",
+                "p10_sin_conformal",
+                "p90_sin_conformal",
+                "pliegue",
+            ]
         )
     return pd.concat(resultados, ignore_index=True)
 
@@ -259,6 +415,12 @@ def calcular_metricas(predicciones: pd.DataFrame, agrupador: str | None = None) 
                 (con_senal["gap_pct"] >= con_senal["p10"]) & (con_senal["gap_pct"] <= con_senal["p90"])
             ).mean()
             if n
+            else np.nan,
+            "cobertura_80_sin_conformal": (
+                (con_senal["gap_pct"] >= con_senal["p10_sin_conformal"])
+                & (con_senal["gap_pct"] <= con_senal["p90_sin_conformal"])
+            ).mean()
+            if n and {"p10_sin_conformal", "p90_sin_conformal"}.issubset(con_senal)
             else np.nan,
             "ancho_medio": (con_senal["p90"] - con_senal["p10"]).mean() if n else np.nan,
         }
@@ -361,6 +523,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Backtest walk-forward de Apertura")
     parser.add_argument("--desde", default="2011-01-01")
     parser.add_argument("--salida", default="../docs/backtest.md")
+    parser.add_argument("--seleccion", default="apertura/modelo/seleccion.json")
     argumentos = parser.parse_args(argv)
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -368,6 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     inicio = reloj.perf_counter()
     datos = cargar_datos_postgres(url)
     resumenes: dict[tuple[str, str], pd.DataFrame] = {}
+    selecciones: dict[str, dict[str, object]] = {}
     for momento in ("nocturna", "premarket"):
         dataset = construir_dataset(datos, momento)
         for objetivo in ("voo", "es_proxy"):
@@ -375,8 +539,14 @@ def main(argv: list[str] | None = None) -> int:
             por_periodo = calcular_metricas(predicciones, "pliegue")
             total = calcular_metricas(predicciones)
             resumenes[(momento, objetivo)] = pd.concat([por_periodo, total], ignore_index=True)
+            from apertura.modelo.seleccion import seleccionar_produccion
+
+            selecciones[f"{objetivo}:{momento}"] = seleccionar_produccion(predicciones)
     duracion = reloj.perf_counter() - inicio
-    escribir_informe(Path(argumentos.salida), resumenes, duracion)
+    escribir_informe(Path(argumentos.salida), resumenes, duracion, selecciones=selecciones)
+    Path(argumentos.seleccion).write_text(
+        json.dumps(selecciones, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     REGISTRO.info("Backtest terminado en %.2f s", duracion)
     return 0
 

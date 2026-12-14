@@ -127,3 +127,15 @@ fecha: 2026-12-14
 - **Descartado:** GDELT (responde 429 por su límite de 1 petición cada 5 s), los RSS de Tesoro y Yahoo antiguos (404) y Google News RSS
   (condiciones de uso poco claras para uso automatizado).
 - **Riesgo:** los RSS pueden cambiar de URL; cada fuente falla por separado sin detener a las demás, y queda en la bitácora del pipeline.
+
+## ADR-017: La app usa las líneas base mientras el modelo no las supere
+
+- **Estado:** aceptada (2026-12-14), según el backtest real ([[backtest]]) y la regla de `apertura/modelo/seleccion.py`.
+- **Resultado:** nocturna: los modelos empatan con *siempre alza* (~56 %, AUC ≈ 0,5). Premarket: el mejor modelo ("sigue a los futuros")
+  empata con la línea base *futuros* (~85 %); ninguna variable predice cuándo la apertura contradice a los futuros.
+- **Decisión:** la app muestra en premarket la **dirección de los futuros** (ES 08:00 vs 16:00 del día anterior) con su probabilidad
+  histórica y el **rango del 80 % calibrado con CQR** (cobertura real ~79 %). La nocturna se muestra como **"sin señal"** con la
+  probabilidad histórica de alza. El reentrenamiento semanal vuelve a aplicar la regla: si un modelo supera a la línea base con IC 95 %,
+  pasa a producción solo.
+- **Descartado:** mostrar el modelo como "IA que predice" sin ventaja demostrada (engañaría a los usuarios).
+- **Siguiente:** acumular historia de noticias y calendario (features que hoy no se pueden probar) y revisar en 3–6 meses.

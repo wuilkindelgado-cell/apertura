@@ -12,7 +12,7 @@ tags: [indice]
 1. ✅ [[requerimientos]]: qué hace la V1 y cuándo está terminada
 2. ✅ [[modelo-datos]]: tablas y relaciones (fuente: `modelo-datos.dbml`)
 3. ✅ [[arquitectura]]: piezas del sistema y horario diario
-   - [[decisiones]]: por qué cada tecnología (ADR-001 a ADR-014)
+   - [[decisiones]]: por qué cada tecnología (ADR-001 a ADR-017)
 4. ✅ [[wireframes]]: bocetos de las 7 pantallas (Excalidraw)
 5. 🟡 Fase 1 — Datos
    - 🟡 [[configuracion-cuentas]]: crear cuentas y claves (issue #3)
