@@ -553,6 +553,25 @@ def _consulta(conexion: psycopg.Connection, sql: str, parametros: tuple[object, 
         return pd.DataFrame(cursor.fetchall(), columns=columnas)
 
 
+def ejecutar_seleccion(
+    datos: DatosHistoricos, desde: str
+) -> tuple[dict[tuple[str, str], pd.DataFrame], dict[str, dict[str, object]]]:
+    """Ejecuta el backtest y aplica la regla de selección para cada objetivo y momento."""
+    from apertura.modelo.seleccion import seleccionar_produccion
+
+    resumenes: dict[tuple[str, str], pd.DataFrame] = {}
+    selecciones: dict[str, dict[str, object]] = {}
+    for momento in ("nocturna", "premarket"):
+        dataset = construir_dataset(datos, momento)
+        for objetivo in ("voo", "es_proxy"):
+            predicciones = ejecutar_backtest(dataset, momento, objetivo, desde)
+            por_periodo = calcular_metricas(predicciones, "pliegue")
+            total = calcular_metricas(predicciones)
+            resumenes[(momento, objetivo)] = pd.concat([por_periodo, total], ignore_index=True)
+            selecciones[f"{objetivo}:{momento}"] = seleccionar_produccion(predicciones)
+    return resumenes, selecciones
+
+
 def main(argv: list[str] | None = None) -> int:
     """Punto de entrada: carga DATABASE_URL, ejecuta y escribe el informe Markdown."""
     parser = argparse.ArgumentParser(description="Backtest walk-forward de Apertura")
@@ -565,18 +584,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("DATABASE_URL es obligatorio")
     inicio = reloj.perf_counter()
     datos = cargar_datos_postgres(url)
-    resumenes: dict[tuple[str, str], pd.DataFrame] = {}
-    selecciones: dict[str, dict[str, object]] = {}
-    for momento in ("nocturna", "premarket"):
-        dataset = construir_dataset(datos, momento)
-        for objetivo in ("voo", "es_proxy"):
-            predicciones = ejecutar_backtest(dataset, momento, objetivo, argumentos.desde)
-            por_periodo = calcular_metricas(predicciones, "pliegue")
-            total = calcular_metricas(predicciones)
-            resumenes[(momento, objetivo)] = pd.concat([por_periodo, total], ignore_index=True)
-            from apertura.modelo.seleccion import seleccionar_produccion
-
-            selecciones[f"{objetivo}:{momento}"] = seleccionar_produccion(predicciones)
+    resumenes, selecciones = ejecutar_seleccion(datos, argumentos.desde)
     duracion = reloj.perf_counter() - inicio
     escribir_informe(Path(argumentos.salida), resumenes, duracion, selecciones=selecciones)
     Path(argumentos.seleccion).write_text(

@@ -43,9 +43,31 @@ Momento = Literal["nocturna", "premarket"]
 SERIES = {"VOO": "voo", "ES=F": "es_proxy"}
 
 
-def _selecciones() -> dict[str, dict[str, object]]:
+def _selecciones(conn: psycopg.Connection) -> dict[str, dict[str, object]]:
+    """Lee la última selección semanal o conserva el JSON como respaldo."""
     ruta = Path(__file__).with_name("modelo") / "seleccion.json"
-    return json.loads(ruta.read_text(encoding="utf-8"))
+    respaldo = json.loads(ruta.read_text(encoding="utf-8"))
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """select distinct on (clave) clave, datos
+                   from public.seleccion_produccion
+                   order by clave, calculada_en desc, id desc"""
+            )
+            filas = cursor.fetchall()
+    except psycopg.errors.UndefinedTable:
+        conn.rollback()
+        REGISTRO.warning("No existe seleccion_produccion; se usa seleccion.json como respaldo")
+        return respaldo
+    selecciones = {
+        str(clave): datos if isinstance(datos, dict) else json.loads(datos) for clave, datos in filas
+    }
+    faltantes = set(respaldo) - set(selecciones)
+    if not filas or faltantes:
+        razon = "está vacía" if not filas else f"no contiene: {', '.join(sorted(faltantes))}"
+        REGISTRO.warning("seleccion_produccion %s; se usa seleccion.json como respaldo", razon)
+        return respaldo
+    return selecciones
 
 
 def verificar_datos_frescos(datos: DatosHistoricos, momento: Momento, fecha: date) -> None:
@@ -165,7 +187,7 @@ def predecir(
         raise ValueError(f"Serie no admitida: {serie}")
     objetivo = SERIES[serie]
     clave = f"{objetivo}:{momento}"
-    seleccion = _selecciones()[clave]
+    seleccion = _selecciones(conn)[clave]
     acierto = float(seleccion["acierto_linea_base"])
     regla = "futuros" if momento == "premarket" else "siempre_alza"
     version = f"{momento}-{'futuros' if momento == 'premarket' else 'siempre-alza'}-cqr-v1-{serie}"

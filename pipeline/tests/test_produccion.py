@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
@@ -19,6 +20,7 @@ from apertura.db import insertar_precios_puntuales, mapa_series, upsert_dividend
 from apertura.features.dataset import DatosHistoricos
 from apertura.modelo.backtest import ParametrosModelo
 from apertura.produccion import (
+    _selecciones,
     predecir_todas,
     recalcular_resultados,
     regla_nocturna,
@@ -54,6 +56,29 @@ def test_reglas_productivas_y_unidades() -> None:
     assert regla_nocturna(0.57) == ("neutral", 0.57, "baja")
     with pytest.raises(RuntimeError, match="Faltan datos de ES"):
         regla_premarket(float("nan"), 0.85)
+
+
+@pytest.mark.integracion
+def test_selecciones_prefiere_la_ultima_fila_y_recurre_al_json(conexion_integracion) -> None:
+    respaldo = _selecciones(conexion_integracion)
+    with conexion_integracion.cursor() as cursor:
+        for clave, seleccion in respaldo.items():
+            cursor.execute(
+                "insert into seleccion_produccion (clave, datos) values (%s, %s::jsonb)",
+                (clave, json.dumps(seleccion)),
+            )
+        cursor.execute(
+            """insert into seleccion_produccion (clave, datos, calculada_en)
+               values ('voo:premarket', '{"acierto_linea_base": 0.91}'::jsonb, now() + interval '1 second')"""
+        )
+    conexion_integracion.commit()
+
+    assert _selecciones(conexion_integracion)["voo:premarket"]["acierto_linea_base"] == 0.91
+
+    with conexion_integracion.cursor() as cursor:
+        cursor.execute("delete from seleccion_produccion where clave = 'es_proxy:nocturna'")
+    conexion_integracion.commit()
+    assert _selecciones(conexion_integracion) == respaldo
 
 
 def test_resultado_suma_dividendo_y_guarda_porcentaje(conexion_integracion) -> None:

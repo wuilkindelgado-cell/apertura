@@ -131,6 +131,7 @@ fecha: 2026-12-14
 ## ADR-017: La app usa las líneas base mientras el modelo no las supere
 
 - **Estado:** aceptada (2026-12-14), según el backtest real ([[backtest]]) y la regla de `apertura/modelo/seleccion.py`.
+- **Actualizado por ADR-019.**
 - **Resultado:** nocturna: los modelos empatan con *siempre alza* (~56 %, AUC ≈ 0,5). Premarket: el mejor modelo ("sigue a los futuros")
   empata con la línea base *futuros* (~85 %); ninguna variable predice cuándo la apertura contradice a los futuros.
 - **Decisión:** la app muestra en premarket la **dirección de los futuros** (ES 08:00 vs 16:00 del día anterior) con su probabilidad
@@ -155,3 +156,15 @@ fecha: 2026-12-14
   notificación de GitHub. Además queda `estado = 'error'` en `ejecucion_pipeline`, que la app muestra en Ajustes.
 - **Descartado:** un servidor propio con cron (cuesta dinero y hay que mantenerlo); `pg_cron` en Supabase (no puede ejecutar Python
   ni descargar datos de yfinance).
+
+## ADR-019: Reentrenamiento semanal con promoción manual
+
+- **Estado:** aceptada (2026-12-16), issue #24.
+- **Decisión:** cada domingo el job vuelve a ejecutar el backtest *walk-forward* y la regla de selección. Guarda el resultado
+  auditable en `seleccion_produccion`, y la producción usa el acierto actualizado de esa selección.
+- **Promoción:** si un modelo supera a su línea base con IC 95 %, el workflow abre un issue. La promoción sigue siendo manual:
+  se revisa el informe y se escribe el código del modelo en producción mediante su propio PR, porque hoy producción solo
+  implementa las líneas base.
+- **Por qué:** evita convertir automáticamente una señal estadística en lógica de producción sin revisión humana, manteniendo
+  a la vez actualizado el acierto que la app comunica.
+- **Descartado:** promover el clasificador de forma automática solo porque supera una vez el umbral estadístico.

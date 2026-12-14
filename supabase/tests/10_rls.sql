@@ -190,6 +190,27 @@ $$;
 
 do $$
 declare
+  v_a uuid;
+  v_fallo boolean := false;
+  v_total integer;
+begin
+  select id into v_a from auth.users where email = 'ana@prueba.local';
+  perform set_config('request.jwt.claim.sub', v_a::text, true);
+  execute 'set local role authenticated';
+  begin
+    select count(*) into v_total from public.seleccion_produccion;
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: un usuario autenticado pudo leer seleccion_produccion';
+  end if;
+  raise notice 'OK: usuarios autenticados no pueden leer seleccion_produccion';
+end;
+$$;
+
+do $$
+declare
   v_serie integer;
   v_modelo integer;
   v_fallo boolean;
