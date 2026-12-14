@@ -7,17 +7,28 @@ import logging
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+import pandas as pd
+
 from apertura.db import (
     conectar,
     insertar_precio_puntual,
     mapa_series,
     registrar_ejecucion,
     ultima_fecha,
+    upsert_eventos,
     upsert_observaciones,
     upsert_precios_diarios,
+    upsert_subastas,
+)
+from apertura.fuentes.calendario import (
+    descargar_bea,
+    descargar_bls,
+    descargar_fomc,
+    descargar_subastas_anunciadas,
 )
 from apertura.fuentes.fred import descargar_serie
 from apertura.fuentes.mercados import capturar_puntual, descargar_diario
+from apertura.fuentes.subastas import descargar_historico, descargar_recientes
 
 REGISTRO = logging.getLogger(__name__)
 INICIO_HISTORICO = date(2010, 1, 1)
@@ -64,6 +75,29 @@ def _ingestar_bonos(conn, desde: date | None) -> int:
     return total
 
 
+def _ingestar_subastas(conn, desde: date | None) -> int:
+    """Carga resultados recientes y, cuando se solicita, el histórico de Fiscal Data."""
+    conjuntos: list[pd.DataFrame] = []
+    if desde is not None:
+        conjuntos.append(descargar_historico(desde))
+    conjuntos.append(descargar_recientes(30))
+    datos = pd.concat(conjuntos, ignore_index=True)
+    total = upsert_subastas(conn, datos)
+    REGISTRO.info("Subastas: %s filas procesadas", total)
+    return total
+
+
+def _ingestar_calendario(conn) -> int:
+    """Carga los calendarios FOMC, BLS, BEA y las subastas anunciadas."""
+    datos = pd.concat(
+        [descargar_fomc(), descargar_bls(), descargar_bea(), descargar_subastas_anunciadas()],
+        ignore_index=True,
+    )
+    total = upsert_eventos(conn, datos)
+    REGISTRO.info("Calendario: %s filas procesadas", total)
+    return total
+
+
 def ejecutar_mercados(conn, desde: date | None, hasta: date | None, tarea: str = "mercados") -> None:
     """Ejecuta y registra una ingesta de precios diarios."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
@@ -74,6 +108,18 @@ def ejecutar_bonos(conn, desde: date | None, tarea: str = "bonos") -> None:
     """Ejecuta y registra una ingesta de observaciones FRED."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
         ejecucion.registros = _ingestar_bonos(conn, desde)
+
+
+def ejecutar_subastas(conn, desde: date | None, tarea: str = "subastas") -> None:
+    """Ejecuta y registra la ingesta de subastas del Tesoro."""
+    with registrar_ejecucion(conn, tarea) as ejecucion:
+        ejecucion.registros = _ingestar_subastas(conn, desde)
+
+
+def ejecutar_calendario(conn, tarea: str = "calendario") -> None:
+    """Ejecuta y registra la ingesta del calendario económico."""
+    with registrar_ejecucion(conn, tarea) as ejecucion:
+        ejecucion.registros = _ingestar_calendario(conn)
 
 
 def ejecutar_puntual(conn, fecha: date, hora_et: str) -> None:
@@ -100,6 +146,9 @@ def crear_parser() -> argparse.ArgumentParser:
     mercados.add_argument("--hasta", type=fecha_iso)
     bonos = subcomandos.add_parser("bonos")
     bonos.add_argument("--desde", type=fecha_iso)
+    subastas = subcomandos.add_parser("subastas")
+    subastas.add_argument("--desde", type=fecha_iso)
+    subcomandos.add_parser("calendario")
     puntual = subcomandos.add_parser("puntual")
     puntual.add_argument("--fecha", type=fecha_iso)
     puntual.add_argument("--hora", choices=["09:30", "16:00"], required=True)
@@ -119,6 +168,10 @@ def main(argv: list[str] | None = None) -> int:
                 ejecutar_mercados(conn, argumentos.desde, argumentos.hasta)
             elif argumentos.comando == "bonos":
                 ejecutar_bonos(conn, argumentos.desde)
+            elif argumentos.comando == "subastas":
+                ejecutar_subastas(conn, argumentos.desde)
+            elif argumentos.comando == "calendario":
+                ejecutar_calendario(conn)
             elif argumentos.comando == "puntual":
                 hoy_et = datetime.now(ZoneInfo("America/New_York")).date()
                 ejecutar_puntual(conn, argumentos.fecha or hoy_et, argumentos.hora)
@@ -126,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
                 with registrar_ejecucion(conn, "todo") as ejecucion:
                     ejecucion.registros = _ingestar_mercados(conn, argumentos.desde, argumentos.hasta)
                     ejecucion.registros += _ingestar_bonos(conn, argumentos.desde)
+                    ejecucion.registros += _ingestar_subastas(conn, argumentos.desde)
+                    ejecucion.registros += _ingestar_calendario(conn)
     except Exception as error:
         REGISTRO.error("La ingesta falló: %s", error)
         return 1
