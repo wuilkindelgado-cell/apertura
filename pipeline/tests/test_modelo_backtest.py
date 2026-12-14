@@ -17,6 +17,7 @@ from apertura.modelo.backtest import (
     aplicar_cqr,
     calcular_metricas,
     ejecutar_backtest,
+    filas_entrenables,
     generar_pliegues,
     intervalo_wilson,
     objetivo_sigue_futuros,
@@ -220,3 +221,20 @@ def test_regla_de_seleccion_modelo_y_linea_base() -> None:
     assert gana.elegido == "modelo"
     assert sin_ic.elegido == "baseline_futuros"
     assert pierde.elegido == "baseline_futuros"
+
+
+def test_filas_entrenables_premarket_exige_futuros_y_nocturna_no() -> None:
+    # Regresión #25: la producción entrenaba el rango premarket con días sin futuros (2010-2024)
+    # y el rango ignoraba es_overnight. Backtest y producción deben usar las mismas filas.
+    dataset = pd.DataFrame(
+        {
+            "fecha": pd.date_range("2024-07-24", periods=4),
+            "y_voo": [1, 0, 1, pd.NA],
+            "gap_pct_voo": [0.01, -0.01, 0.002, np.nan],
+            "es_overnight": [np.nan, -0.004, 0.003, 0.01],
+        }
+    )
+    premarket = filas_entrenables(dataset, "premarket", "voo")
+    assert premarket["fecha"].dt.day.tolist() == [25, 26]
+    nocturna = filas_entrenables(dataset, "nocturna", "voo")
+    assert nocturna["fecha"].dt.day.tolist() == [24, 25, 26]

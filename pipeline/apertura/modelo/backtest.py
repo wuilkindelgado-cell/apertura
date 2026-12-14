@@ -330,6 +330,17 @@ def _predecir_pliegue(
     return pd.concat(salida, ignore_index=True)
 
 
+def filas_entrenables(dataset: pd.DataFrame, momento: Momento, objetivo: str) -> pd.DataFrame:
+    """Filas con objetivo conocido; en premarket, solo las que tienen dato de futuros ES.
+
+    El backtest y la producción usan esta misma función para entrenar con las mismas filas.
+    """
+    datos = dataset.dropna(subset=[f"y_{objetivo}", f"gap_pct_{objetivo}"])
+    if momento == "premarket" and "es_overnight" in datos:
+        datos = datos.dropna(subset=["es_overnight"])
+    return datos.reset_index(drop=True)
+
+
 def ejecutar_backtest(
     dataset: pd.DataFrame,
     momento: Momento,
@@ -341,7 +352,7 @@ def ejecutar_backtest(
     requeridas = [f"y_{objetivo}", f"gap_pct_{objetivo}"]
     if any(c not in dataset for c in requeridas):
         raise ValueError(f"No existe el objetivo {objetivo!r} en el dataset")
-    datos = dataset.dropna(subset=requeridas).reset_index(drop=True)
+    datos = filas_entrenables(dataset, momento, objetivo)
     if momento == "premarket":
         if "es_overnight" not in datos:
             return pd.DataFrame(
@@ -359,7 +370,6 @@ def ejecutar_backtest(
                     "pliegue",
                 ]
             )
-        datos = datos.dropna(subset=["es_overnight"]).reset_index(drop=True)
     if datos.empty:
         return pd.DataFrame(
             columns=[

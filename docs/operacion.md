@@ -59,7 +59,9 @@ uv run python -m apertura.produccion resultado --fecha 2026-12-14
   **falla a propósito** en vez de usar un dato viejo.
 - Los futuros ES se evalúan con el SPY como sustituto, igual que en el backtest (el SPY sigue al S&P 500 y tiene apertura a las 09:30).
 
-## Limitación conocida
+## Rango premarket: mismas filas que el backtest
 
-- El rango premarket todavía no usa los futuros ES (su historia horaria empieza en 2024) y puede contradecirlos cuando Asia
-  y Europa van en sentido contrario. Se corrige en el issue #25 antes de salir en vivo.
+El rango premarket se entrena solo con los días que tienen dato de futuros ES (desde 2024-07), con la misma función
+`filas_entrenables` que usa el [[backtest]]. Así la producción aplica exactamente el método validado (issue #25).
+Validación walk-forward (488 días desde 2025): cobertura 78,7 % (VOO) y 78,3 % (ES), ancho medio 0,89 %, y el centro del
+rango contradice a los futuros solo el 9,4 % de los días (la apertura real los contradice el 14,6 %).
