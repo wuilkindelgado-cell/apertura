@@ -1,11 +1,14 @@
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 import pandas as pd
 import pytest
 
 from apertura.db import (
     insertar_noticias,
+    insertar_precios_puntuales,
     registrar_ejecucion,
+    upsert_dividendos,
     upsert_eventos,
     upsert_observaciones,
     upsert_precios_diarios,
@@ -38,6 +41,31 @@ def test_upserts_son_idempotentes_y_actualizan(conexion_integracion) -> None:
         assert cursor.fetchone() == (1, 103)
         cursor.execute("select valor from observacion")
         assert cursor.fetchone() == (4.5,)
+
+
+@pytest.mark.integracion
+def test_dividendos_y_precios_horarios_son_idempotentes(conexion_integracion) -> None:
+    dividendos = pd.DataFrame([{"serie_id": 1, "fecha": date(2026, 9, 28), "monto": 1.823457}])
+    capturas = pd.DataFrame(
+        [
+            {
+                "serie_id": 2,
+                "capturado_en": datetime(2026, 9, 28, 9, tzinfo=UTC),
+                "precio": 6500.25,
+            }
+        ]
+    )
+
+    assert upsert_dividendos(conexion_integracion, dividendos) == 1
+    dividendos.loc[0, "monto"] = 1.9
+    assert upsert_dividendos(conexion_integracion, dividendos) == 1
+    assert insertar_precios_puntuales(conexion_integracion, capturas) == 1
+    assert insertar_precios_puntuales(conexion_integracion, capturas) == 0
+    with conexion_integracion.cursor() as cursor:
+        cursor.execute("select monto from dividendo where serie_id = 1")
+        assert cursor.fetchone() == (Decimal("1.9"),)
+        cursor.execute("select count(*) from precio_puntual where serie_id = 2")
+        assert cursor.fetchone() == (1,)
 
 
 @pytest.mark.integracion

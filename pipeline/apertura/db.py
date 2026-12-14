@@ -69,6 +69,23 @@ def upsert_precios_diarios(conn: psycopg.Connection, df: pd.DataFrame) -> int:
     return len(filas)
 
 
+def upsert_dividendos(conn: psycopg.Connection, df: pd.DataFrame) -> int:
+    """Inserta o actualiza dividendos identificados por serie y fecha ex-dividendo."""
+    columnas = ["serie_id", "fecha", "monto"]
+    filas = _filas(df, columnas)
+    if not filas:
+        return 0
+    consulta = """
+        insert into public.dividendo (serie_id, fecha, monto)
+        values (%s, %s, %s)
+        on conflict (serie_id, fecha) do update set monto = excluded.monto
+    """
+    with conn.cursor() as cursor:
+        cursor.executemany(consulta, filas)
+    conn.commit()
+    return len(filas)
+
+
 def upsert_observaciones(conn: psycopg.Connection, df: pd.DataFrame) -> int:
     """Inserta o actualiza observaciones de series económicas."""
     columnas = ["serie_id", "fecha", "valor"]
@@ -163,6 +180,24 @@ def insertar_precio_puntual(
     """
     with conn.cursor() as cursor:
         cursor.execute(consulta, (serie_id, capturado_en, precio))
+        afectados = cursor.rowcount
+    conn.commit()
+    return afectados
+
+
+def insertar_precios_puntuales(conn: psycopg.Connection, df: pd.DataFrame) -> int:
+    """Guarda en lote capturas nuevas, sin reemplazar una marca temporal existente."""
+    columnas = ["serie_id", "capturado_en", "precio"]
+    filas = _filas(df, columnas)
+    if not filas:
+        return 0
+    consulta = """
+        insert into public.precio_puntual (serie_id, capturado_en, precio)
+        values (%s, %s, %s)
+        on conflict (serie_id, capturado_en) do nothing
+    """
+    with conn.cursor() as cursor:
+        cursor.executemany(consulta, filas)
         afectados = cursor.rowcount
     conn.commit()
     return afectados
