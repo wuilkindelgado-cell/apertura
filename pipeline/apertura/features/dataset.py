@@ -311,12 +311,35 @@ def _objetivo(datos: DatosHistoricos, codigo: str) -> pd.DataFrame:
 
 
 def construir_dataset(
-    datos: DatosHistoricos, momento: Momento, solo_fechas: list[object] | None = None
+    datos: DatosHistoricos,
+    momento: Momento,
+    solo_fechas: list[object] | None = None,
+    fecha_objetivo: object | None = None,
 ) -> pd.DataFrame:
     """Construye el dataset del momento sin consultar ningún valor futuro."""
     base = _objetivo(datos, "VOO").rename(columns={"gap_pct": "gap_pct_voo", "y": "y_voo"})
     spy = _objetivo(datos, "SPY").rename(columns={"gap_pct": "gap_pct_es_proxy", "y": "y_es_proxy"})
     base = base.merge(spy, on="fecha", how="left")
+    if fecha_objetivo is not None:
+        fecha = _fecha(fecha_objetivo)
+        if fecha not in set(base["fecha"]):
+            # La fila artificial debe existir antes de calcular el día anterior y
+            # los cortes: así la nocturna usa el último cierre real disponible.
+            base = pd.concat(
+                [
+                    base,
+                    pd.DataFrame(
+                        {
+                            "fecha": [fecha],
+                            "gap_pct_voo": [np.nan],
+                            "y_voo": pd.Series([pd.NA], dtype="Int64"),
+                            "gap_pct_es_proxy": [np.nan],
+                            "y_es_proxy": pd.Series([pd.NA], dtype="Int64"),
+                        }
+                    ),
+                ],
+                ignore_index=True,
+            ).sort_values("fecha", ignore_index=True)
     if base.empty:
         return base
     anterior = base["fecha"].shift(1)

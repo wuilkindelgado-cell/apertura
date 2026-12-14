@@ -83,6 +83,23 @@ def test_normalizar_yfinance_conserva_barra_de_hoy_despues_del_cierre() -> None:
     assert len(resultado) == 1
 
 
+def test_normalizar_yfinance_conserva_hoy_extranjero_solo_con_opcion() -> None:
+    zona = ZoneInfo("America/New_York")
+    datos = pd.DataFrame(
+        {"Open": [100], "High": [101], "Low": [99], "Close": [100], "Volume": [1]},
+        index=pd.DatetimeIndex(["2026-01-02"]),
+    )
+
+    resultado = normalizar_yfinance(
+        datos,
+        "^N225",
+        ahora=datetime(2026, 1, 2, 11, 40, tzinfo=zona),
+        incluir_hoy_extranjeros=True,
+    )
+
+    assert len(resultado) == 1
+
+
 def test_normalizar_yfinance_conserva_barras_de_dias_anteriores() -> None:
     zona = ZoneInfo("America/New_York")
     datos = _diario_multiindice().iloc[:1]

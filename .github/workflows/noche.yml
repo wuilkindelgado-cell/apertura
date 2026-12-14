@@ -1,0 +1,88 @@
+name: Predicción nocturna
+
+on:
+  schedule:
+    - cron: "35 20 * * 1-5"
+    - cron: "35 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: Ejecutar aunque esté fuera de ventana
+        type: boolean
+        default: false
+      provocar_fallo:
+        description: Provocar un fallo para probar el aviso
+        type: boolean
+        default: false
+
+concurrency:
+  group: apertura-nocturna
+  cancel-in-progress: false
+
+jobs:
+  nocturna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: base
+        name: Comprobar base de datos
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL no está configurada; se omite la ejecución."
+            echo "disponible=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "disponible=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.base.outputs.disponible == 'true'
+      - name: Sincronizar dependencias
+        if: steps.base.outputs.disponible == 'true'
+        working-directory: pipeline
+        run: uv sync
+      - id: ventana
+        name: Comprobar ventana nocturna
+        if: steps.base.outputs.disponible == 'true'
+        working-directory: pipeline
+        run: |
+          if [ "${{ inputs.forzar }}" = "true" ]; then
+            echo "ejecutar=true" >> "$GITHUB_OUTPUT"
+          else
+            uv run python -m apertura.produccion ventana noche
+          fi
+      - name: Ingerir datos nocturnos
+        if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
+        working-directory: pipeline
+        run: |
+          uv run python -m apertura.ingesta mercados
+          uv run python -m apertura.ingesta dividendos
+          uv run python -m apertura.ingesta bonos
+          uv run python -m apertura.ingesta subastas
+          uv run python -m apertura.ingesta calendario
+      - name: Generar predicción nocturna
+        if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
+        working-directory: pipeline
+        run: uv run python -m apertura.produccion noche ${{ inputs.forzar == true && '--forzar' || '' }}
+      - name: Provocar fallo de prueba
+        if: inputs.provocar_fallo == true
+        run: exit 1
+      - name: Avisar fallo
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh label create fallo-pipeline --force
+          enlace="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          issue="$(gh issue list --state open --label fallo-pipeline --json number --jq '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Falló la ejecución nocturna: $enlace"
+          else
+            gh issue create --title "Fallo del pipeline" --label fallo-pipeline --body "Falló la ejecución nocturna: $enlace"
+          fi

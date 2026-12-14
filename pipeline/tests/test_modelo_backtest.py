@@ -100,6 +100,20 @@ def test_dividendo_evitar_falsa_baja() -> None:
     assert fila.y_voo == 0
 
 
+def test_fecha_objetivo_agrega_fila_sin_objetivo_y_no_altera_el_historico() -> None:
+    datos = datos_sinteticos(120)
+    historico = construir_dataset(datos, "premarket")
+    fecha = (historico.fecha.max() + pd.offsets.BDay()).normalize()
+    con_objetivo = construir_dataset(datos, "premarket", fecha_objetivo=fecha)
+
+    pd.testing.assert_frame_equal(historico, con_objetivo.iloc[:-1].reset_index(drop=True))
+    fila = con_objetivo.iloc[-1]
+    assert fila.fecha == fecha
+    assert pd.isna(fila.y_voo)
+    assert pd.isna(fila.gap_pct_voo)
+    assert fila.corte.hour == 8 and fila.corte.minute == 45
+
+
 def test_anti_futuro_y_sabotaje() -> None:
     datos = datos_sinteticos(180)
     candidatas = construir_dataset(datos, "nocturna").fecha.iloc[40:].to_numpy()

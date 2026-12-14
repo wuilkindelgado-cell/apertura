@@ -1,0 +1,65 @@
+---
+tags: [operacion, pipeline]
+estado: en-progreso
+fecha: 2026-12-14
+---
+
+# Operación diaria del pipeline
+
+> Cómo corre Apertura cada día de mercado sin que nadie lo toque. Decisión: [[decisiones#ADR-018: Jobs diarios en GitHub Actions con doble cron y ventana en hora de Nueva York|ADR-018]].
+> Volver a [[Inicio]].
+
+## Horario (hora de Nueva York, ET)
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `manana.yml` | 08:45 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
+| `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → guarda la **predicción nocturna** del siguiente día de mercado. |
+
+En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:45 en invierno de EE. UU. y a las 07:45 en verano.
+
+Cada workflow tiene dos crons en UTC (uno para el horario de invierno y otro para el de verano). El primer paso,
+`uv run python -m apertura.produccion ventana manana|noche`, decide cuál de los dos hace el trabajo. Ver [[glosario]]: *cron*,
+*workflow*, *calendario bursátil*.
+
+## Requisito: secreto `DATABASE_URL`
+
+Los workflows leen la base de datos con el secreto `DATABASE_URL` del repositorio (GitHub → Settings → Secrets and variables →
+Actions). **Mientras no exista, los workflows terminan en verde con un aviso y no hacen nada.** Se crea al terminar
+[[configuracion-cuentas]] (issue #3).
+
+## Lanzarlo a mano
+
+- En GitHub: pestaña **Actions** → "Predicción nocturna" o "Predicción premarket" → **Run workflow**. Opciones:
+  - `forzar`: ejecuta aunque no sea la hora y sobrescribe la predicción del día.
+  - `provocar_fallo`: falla a propósito para probar el aviso.
+- En local (desde `pipeline/`, con `DATABASE_URL` en el entorno):
+
+```bash
+uv run python -m apertura.produccion ventana noche        # ¿toca ahora? imprime si/no
+uv run python -m apertura.produccion manana --forzar      # premarket de hoy
+uv run python -m apertura.produccion noche --forzar       # resultado de hoy + nocturna de mañana
+uv run python -m apertura.produccion predecir --momento premarket --fecha 2026-12-15
+uv run python -m apertura.produccion resultado --fecha 2026-12-14
+```
+
+## Si algo falla
+
+1. GitHub abre un issue con la etiqueta `fallo-pipeline` (o comenta el que ya está abierto) con el enlace a la corrida.
+2. La tabla `ejecucion_pipeline` guarda `estado = 'error'` y el mensaje; la app lo muestra en **Ajustes → Estado del pipeline**.
+3. Corregir, relanzar con **Run workflow** y `forzar`, y cerrar el issue.
+
+## Qué se guarda
+
+- `modelo`: una fila por regla, momento y serie (p. ej. `premarket-futuros-cqr-v1-VOO`) con su acierto en el [[backtest]].
+- `prediccion`: dirección, probabilidad histórica, rango del 80 % (en **porcentaje**) y una explicación con plantilla
+  (la explicación con Gemini llega en el issue #9).
+- `resultado`: apertura real, variación en %, dirección real y si cayó dentro del rango.
+- Si faltan los datos del día (la barra de ES de las 08:00 ET o el cierre de VOO del último día de mercado), la predicción
+  **falla a propósito** en vez de usar un dato viejo.
+- Los futuros ES se evalúan con el SPY como sustituto, igual que en el backtest (el SPY sigue al S&P 500 y tiene apertura a las 09:30).
+
+## Limitación conocida
+
+- El rango premarket todavía no usa los futuros ES (su historia horaria empieza en 2024) y puede contradecirlos cuando Asia
+  y Europa van en sentido contrario. Se corrige en el issue #25 antes de salir en vivo.

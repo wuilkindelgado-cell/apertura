@@ -62,12 +62,14 @@ def calcular_desde_incremental(ultima: date | None, desde: date | None = None) -
     return ultima - timedelta(days=5)
 
 
-def _ingestar_mercados(conn, desde: date | None, hasta: date | None) -> int:
+def _ingestar_mercados(
+    conn, desde: date | None, hasta: date | None, incluir_hoy_extranjeros: bool = False
+) -> int:
     series = mapa_series(conn, "yfinance")
     total = 0
     for codigo, serie_id in series.items():
         inicio = calcular_desde_incremental(ultima_fecha(conn, "precio_diario", serie_id), desde)
-        datos = descargar_diario([codigo], inicio, hasta)
+        datos = descargar_diario([codigo], inicio, hasta, incluir_hoy_extranjeros=incluir_hoy_extranjeros)
         datos["serie_id"] = serie_id
         total += upsert_precios_diarios(conn, datos)
         REGISTRO.info("Mercados: %s filas procesadas para %s", len(datos), codigo)
@@ -161,10 +163,16 @@ def _ingestar_noticias(conn) -> int:
     return nuevas
 
 
-def ejecutar_mercados(conn, desde: date | None, hasta: date | None, tarea: str = "mercados") -> None:
+def ejecutar_mercados(
+    conn,
+    desde: date | None,
+    hasta: date | None,
+    tarea: str = "mercados",
+    incluir_hoy_extranjeros: bool = False,
+) -> None:
     """Ejecuta y registra una ingesta de precios diarios."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
-        ejecucion.registros = _ingestar_mercados(conn, desde, hasta)
+        ejecucion.registros = _ingestar_mercados(conn, desde, hasta, incluir_hoy_extranjeros)
 
 
 def ejecutar_bonos(conn, desde: date | None, tarea: str = "bonos") -> None:
@@ -225,6 +233,7 @@ def crear_parser() -> argparse.ArgumentParser:
     mercados = subcomandos.add_parser("mercados")
     mercados.add_argument("--desde", type=fecha_iso)
     mercados.add_argument("--hasta", type=fecha_iso)
+    mercados.add_argument("--incluir-hoy-extranjeros", action="store_true")
     bonos = subcomandos.add_parser("bonos")
     bonos.add_argument("--desde", type=fecha_iso)
     subcomandos.add_parser("dividendos")
@@ -251,7 +260,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with conectar() as conn:
             if argumentos.comando == "mercados":
-                ejecutar_mercados(conn, argumentos.desde, argumentos.hasta)
+                ejecutar_mercados(
+                    conn,
+                    argumentos.desde,
+                    argumentos.hasta,
+                    incluir_hoy_extranjeros=argumentos.incluir_hoy_extranjeros,
+                )
             elif argumentos.comando == "bonos":
                 ejecutar_bonos(conn, argumentos.desde)
             elif argumentos.comando == "dividendos":
