@@ -22,16 +22,35 @@ insert into public.serie (codigo, nombre, tipo, proveedor, region, es_objetivo) 
   ('WALCL', 'Activos totales de la Reserva Federal', 'macro', 'fred', 'EE.UU.', false)
 on conflict (codigo) do nothing;
 
--- Las URL se verificarán en el issue #7 antes de activar la ingesta.
+-- Fuentes verificadas para la ingesta de noticias del issue #7.
 insert into public.fuente (nombre, tipo, url, activa)
 select v.nombre, v.tipo, v.url, v.activa
 from (values
   ('Reserva Federal — comunicados', 'rss', 'https://www.federalreserve.gov/feeds/press_all.xml', true),
-  ('Departamento del Tesoro — comunicados', 'rss', 'https://home.treasury.gov/feeds/press-releases.xml', true),
-  ('CNBC — mercados', 'rss', 'https://www.cnbc.com/id/100003114/device/rss/rss.xml', true),
+  -- El Tesoro no publica un RSS de comunicados.
+  ('Departamento del Tesoro — comunicados', 'rss', 'https://home.treasury.gov/feeds/press-releases.xml', false),
+  ('CNBC — mercados', 'rss', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', true),
   ('MarketWatch — principales noticias', 'rss', 'https://feeds.content.dowjones.io/public/rss/mw_topstories', true),
-  ('Yahoo Finance — noticias', 'rss', 'https://finance.yahoo.com/news/rssindex', true),
-  ('GDELT', 'api', 'https://api.gdeltproject.org/api/v2/doc/doc?format=json', true)
+  ('Yahoo Finance — noticias', 'rss', 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US', true),
+  ('Casa Blanca — noticias', 'rss', 'https://www.whitehouse.gov/news/feed/', true),
+  -- GDELT aplica un límite de una petición cada cinco segundos y devuelve 429 aun respetándolo.
+  ('GDELT', 'api', 'https://api.gdeltproject.org/api/v2/doc/doc?format=json', false)
 ) as v(nombre, tipo, url, activa)
-where not exists (select 1 from public.fuente f where f.url = v.url)
+where not exists (select 1 from public.fuente f where f.nombre = v.nombre)
 on conflict do nothing;
+
+-- También corrige instalaciones anteriores del seed, que identificaban las fuentes por URL.
+update public.fuente as f
+set url = v.url,
+    activa = v.activa,
+    tipo = v.tipo
+from (values
+  ('Reserva Federal — comunicados', 'rss', 'https://www.federalreserve.gov/feeds/press_all.xml', true),
+  ('Departamento del Tesoro — comunicados', 'rss', 'https://home.treasury.gov/feeds/press-releases.xml', false),
+  ('CNBC — mercados', 'rss', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', true),
+  ('MarketWatch — principales noticias', 'rss', 'https://feeds.content.dowjones.io/public/rss/mw_topstories', true),
+  ('Yahoo Finance — noticias', 'rss', 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US', true),
+  ('Casa Blanca — noticias', 'rss', 'https://www.whitehouse.gov/news/feed/', true),
+  ('GDELT', 'api', 'https://api.gdeltproject.org/api/v2/doc/doc?format=json', false)
+) as v(nombre, tipo, url, activa)
+where f.nombre = v.nombre;

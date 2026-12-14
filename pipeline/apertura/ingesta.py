@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from apertura.db import (
+    actualizar_sentimientos,
     conectar,
+    insertar_noticias,
     insertar_precio_puntual,
     mapa_series,
     registrar_ejecucion,
@@ -28,6 +30,7 @@ from apertura.fuentes.calendario import (
 )
 from apertura.fuentes.fred import descargar_serie
 from apertura.fuentes.mercados import capturar_puntual, descargar_diario
+from apertura.fuentes.noticias import descargar_noticias
 from apertura.fuentes.subastas import descargar_historico, descargar_recientes
 
 REGISTRO = logging.getLogger(__name__)
@@ -98,6 +101,33 @@ def _ingestar_calendario(conn) -> int:
     return total
 
 
+def _ingestar_noticias(conn) -> int:
+    """Guarda noticias RSS y puntúa solo las filas recién insertadas cuando FinBERT está disponible."""
+    noticias = descargar_noticias(conn)
+    nuevas = insertar_noticias(conn, noticias)
+    recientes = [noticia for noticia in noticias if "id_noticia" in noticia]
+    if not recientes:
+        REGISTRO.info("Noticias: no hay filas nuevas")
+        return 0
+    try:
+        from apertura.nlp.sentimiento import puntuar
+
+        textos = [f"{noticia['titulo']}. {noticia['resumen']}" for noticia in recientes]
+        sentimientos = puntuar(textos)
+    except ImportError:
+        REGISTRO.warning("El grupo nlp no está instalado; las noticias se guardaron sin sentimiento")
+        return nuevas
+    actualizar_sentimientos(
+        conn,
+        [
+            (int(noticia["id_noticia"]), sentimiento)
+            for noticia, sentimiento in zip(recientes, sentimientos, strict=True)
+        ],
+    )
+    REGISTRO.info("Noticias: %s filas nuevas; sentimiento FinBERT calculado", nuevas)
+    return nuevas
+
+
 def ejecutar_mercados(conn, desde: date | None, hasta: date | None, tarea: str = "mercados") -> None:
     """Ejecuta y registra una ingesta de precios diarios."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
@@ -120,6 +150,12 @@ def ejecutar_calendario(conn, tarea: str = "calendario") -> None:
     """Ejecuta y registra la ingesta del calendario económico."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
         ejecucion.registros = _ingestar_calendario(conn)
+
+
+def ejecutar_noticias(conn, tarea: str = "noticias") -> None:
+    """Ejecuta y registra la ingesta RSS de noticias."""
+    with registrar_ejecucion(conn, tarea) as ejecucion:
+        ejecucion.registros = _ingestar_noticias(conn)
 
 
 def ejecutar_puntual(conn, fecha: date, hora_et: str) -> None:
@@ -149,6 +185,8 @@ def crear_parser() -> argparse.ArgumentParser:
     subastas = subcomandos.add_parser("subastas")
     subastas.add_argument("--desde", type=fecha_iso)
     subcomandos.add_parser("calendario")
+
+    subcomandos.add_parser("noticias")
     puntual = subcomandos.add_parser("puntual")
     puntual.add_argument("--fecha", type=fecha_iso)
     puntual.add_argument("--hora", choices=["09:30", "16:00"], required=True)
@@ -175,12 +213,16 @@ def main(argv: list[str] | None = None) -> int:
             elif argumentos.comando == "puntual":
                 hoy_et = datetime.now(ZoneInfo("America/New_York")).date()
                 ejecutar_puntual(conn, argumentos.fecha or hoy_et, argumentos.hora)
+            elif argumentos.comando == "noticias":
+                ejecutar_noticias(conn)
             else:
                 with registrar_ejecucion(conn, "todo") as ejecucion:
                     ejecucion.registros = _ingestar_mercados(conn, argumentos.desde, argumentos.hasta)
                     ejecucion.registros += _ingestar_bonos(conn, argumentos.desde)
                     ejecucion.registros += _ingestar_subastas(conn, argumentos.desde)
                     ejecucion.registros += _ingestar_calendario(conn)
+
+                    ejecucion.registros += _ingestar_noticias(conn)
     except Exception as error:
         REGISTRO.error("La ingesta falló: %s", error)
         return 1

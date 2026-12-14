@@ -168,6 +168,43 @@ def insertar_precio_puntual(
     return afectados
 
 
+def insertar_noticias(conn: psycopg.Connection, noticias: list[dict[str, object]]) -> int:
+    """Inserta noticias nuevas y marca en cada diccionario las filas efectivamente creadas."""
+    if not noticias:
+        return 0
+    consulta = """
+        insert into public.noticia
+          (fuente_id, titulo, url, publicada_en, resumen, categoria, sentimiento, relevancia)
+        values (%(fuente_id)s, %(titulo)s, %(url)s, %(publicada_en)s, %(resumen)s,
+                %(categoria)s, %(sentimiento)s, %(relevancia)s)
+        on conflict (url) do nothing
+        returning id
+    """
+    nuevas = 0
+    with conn.cursor() as cursor:
+        for noticia in noticias:
+            noticia.pop("id_noticia", None)
+            cursor.execute(consulta, noticia)
+            fila = cursor.fetchone()
+            if fila is not None:
+                noticia["id_noticia"] = fila[0]
+                nuevas += 1
+    conn.commit()
+    return nuevas
+
+
+def actualizar_sentimientos(conn: psycopg.Connection, puntuaciones: list[tuple[int, float]]) -> None:
+    """Guarda los sentimientos calculados únicamente para noticias recién insertadas."""
+    if not puntuaciones:
+        return
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            "update public.noticia set sentimiento = %s where id = %s",
+            [(sentimiento, noticia_id) for noticia_id, sentimiento in puntuaciones],
+        )
+    conn.commit()
+
+
 def ultima_fecha(conn: psycopg.Connection, tabla: str, serie_id: int) -> date | None:
     """Devuelve la última fecha de una tabla temporal de serie permitida."""
     tablas_permitidas = {"precio_diario", "observacion"}
