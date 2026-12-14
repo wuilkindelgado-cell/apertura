@@ -17,7 +17,9 @@ tags: [indice]
 5. 🟡 Fase 1 — Datos
    - 🟡 [[configuracion-cuentas]]: crear cuentas y claves (issue #3)
    - ✅ Migraciones de Supabase + pruebas RLS (issue #4) → `supabase/`
-6. ⬜ Fases 2–5 → tablero en GitHub Projects
+6. 🟡 Fase 2 — Modelo
+   - ✅ [[backtest]]: resultados honestos del walk-forward (issue #8)
+7. ⬜ Fases 3–5 → tablero en GitHub Projects
 
 ## Referencia
 

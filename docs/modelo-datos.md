@@ -18,6 +18,7 @@ erDiagram
     PERFIL ||--o{ CARTERA_SIMULADA : "tiene"
     FUENTE ||--o{ NOTICIA : "publica"
     SERIE ||--o{ PRECIO_DIARIO : "tiene"
+    SERIE ||--o{ DIVIDENDO : "paga"
     SERIE ||--o{ OBSERVACION : "tiene"
     SERIE ||--o{ PRECIO_PUNTUAL : "captura"
     SERIE ||--o{ MODELO : "es objetivo de"
@@ -88,6 +89,11 @@ erDiagram
         numeric minimo
         numeric cierre
         bigint volumen
+    }
+    DIVIDENDO {
+        int serie_id PK, FK
+        date fecha PK "fecha ex-dividendo ET"
+        numeric monto "por participación; mayor que cero"
     }
     OBSERVACION {
         int serie_id PK, FK

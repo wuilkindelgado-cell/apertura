@@ -49,6 +49,8 @@ begin
   ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50);
   insert into public.resultado (serie_id, fecha, variacion_pct, direccion_real)
   values (v_serie, date '2026-12-15', 0.30, 'alza');
+  insert into public.dividendo (serie_id, fecha, monto)
+  values (v_serie, date '2026-09-28', 1.823457);
   insert into public.ejecucion_pipeline (tarea, estado, registros)
   values ('ingesta', 'ok', 1);
   raise notice 'OK: se creó el escenario de datos para RLS';
@@ -63,6 +65,7 @@ declare
   v_carteras_b integer;
   v_carteras_a integer;
   v_predicciones integer;
+  v_dividendos integer;
   v_vista integer;
   v_pipeline integer;
   v_fallo boolean;
@@ -104,6 +107,11 @@ begin
   select count(*) into v_vista from public.v_acierto;
   if v_predicciones <> 1 or v_vista <> 1 then
     raise exception 'Fallo: Beto no pudo leer la predicción o v_acierto';
+  end if;
+
+  select count(*) into v_dividendos from public.dividendo;
+  if v_dividendos <> 1 then
+    raise exception 'Fallo: Beto no pudo leer dividendos';
   end if;
 
   v_fallo := false;
@@ -152,6 +160,14 @@ begin
     select count(*) into v_total from public.prediccion;
     if v_total <> 0 then
       raise exception 'Fallo: anon pudo leer predicciones';
+    end if;
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  begin
+    select count(*) into v_total from public.dividendo;
+    if v_total <> 0 then
+      raise exception 'Fallo: anon pudo leer dividendos';
     end if;
   exception when insufficient_privilege then
     v_fallo := true;

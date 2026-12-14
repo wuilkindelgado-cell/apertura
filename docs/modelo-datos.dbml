@@ -72,6 +72,13 @@ Table precio_diario {
   indexes { (serie_id, fecha) [pk] }
 }
 
+Table dividendo {
+  serie_id int [ref: > serie.id]
+  fecha date [note: 'fecha ex-dividendo en America/New_York']
+  monto numeric [not null, note: 'por participación; mayor que cero']
+  indexes { (serie_id, fecha) [pk] }
+}
+
 Table observacion {
   serie_id int [ref: > serie.id]
   fecha date

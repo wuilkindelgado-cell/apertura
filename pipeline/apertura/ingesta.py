@@ -14,9 +14,11 @@ from apertura.db import (
     conectar,
     insertar_noticias,
     insertar_precio_puntual,
+    insertar_precios_puntuales,
     mapa_series,
     registrar_ejecucion,
     ultima_fecha,
+    upsert_dividendos,
     upsert_eventos,
     upsert_observaciones,
     upsert_precios_diarios,
@@ -29,12 +31,18 @@ from apertura.fuentes.calendario import (
     descargar_subastas_anunciadas,
 )
 from apertura.fuentes.fred import descargar_serie
-from apertura.fuentes.mercados import capturar_puntual, descargar_diario
+from apertura.fuentes.mercados import (
+    capturar_puntual,
+    descargar_diario,
+    descargar_dividendos,
+    descargar_es_horario,
+)
 from apertura.fuentes.noticias import descargar_noticias
 from apertura.fuentes.subastas import descargar_historico, descargar_recientes
 
 REGISTRO = logging.getLogger(__name__)
 INICIO_HISTORICO = date(2010, 1, 1)
+CODIGOS_DIVIDENDOS = ["VOO", "SPY"]
 
 
 def fecha_iso(valor: str) -> date:
@@ -75,6 +83,31 @@ def _ingestar_bonos(conn, desde: date | None) -> int:
         datos["serie_id"] = serie_id
         total += upsert_observaciones(conn, datos)
         REGISTRO.info("Bonos: %s filas procesadas para %s", len(datos), codigo)
+    return total
+
+
+def _ingestar_dividendos(conn) -> int:
+    """Carga los dividendos de los ETF usados como referencias del modelo."""
+    series = mapa_series(conn, "yfinance")
+    faltantes = set(CODIGOS_DIVIDENDOS) - set(series)
+    if faltantes:
+        raise RuntimeError(f"No existen las series de dividendos: {', '.join(sorted(faltantes))}")
+    datos = descargar_dividendos(CODIGOS_DIVIDENDOS)
+    datos["serie_id"] = datos["codigo"].map(series)
+    total = upsert_dividendos(conn, datos)
+    REGISTRO.info("Dividendos: %s filas procesadas", total)
+    return total
+
+
+def _ingestar_es_horario(conn, dias: int) -> int:
+    """Carga precios Open horarios de ES=F como capturas puntuales idempotentes."""
+    serie_id = mapa_series(conn, "yfinance").get("ES=F")
+    if serie_id is None:
+        raise RuntimeError("La serie ES=F no existe en la tabla serie")
+    datos = descargar_es_horario(dias)
+    datos["serie_id"] = serie_id
+    total = insertar_precios_puntuales(conn, datos)
+    REGISTRO.info("ES horario: %s filas nuevas", total)
     return total
 
 
@@ -140,6 +173,18 @@ def ejecutar_bonos(conn, desde: date | None, tarea: str = "bonos") -> None:
         ejecucion.registros = _ingestar_bonos(conn, desde)
 
 
+def ejecutar_dividendos(conn, tarea: str = "dividendos") -> None:
+    """Ejecuta y registra una ingesta de dividendos."""
+    with registrar_ejecucion(conn, tarea) as ejecucion:
+        ejecucion.registros = _ingestar_dividendos(conn)
+
+
+def ejecutar_es_horario(conn, dias: int, tarea: str = "es-horario") -> None:
+    """Ejecuta y registra una ingesta de barras horarias de ES=F."""
+    with registrar_ejecucion(conn, tarea) as ejecucion:
+        ejecucion.registros = _ingestar_es_horario(conn, dias)
+
+
 def ejecutar_subastas(conn, desde: date | None, tarea: str = "subastas") -> None:
     """Ejecuta y registra la ingesta de subastas del Tesoro."""
     with registrar_ejecucion(conn, tarea) as ejecucion:
@@ -182,6 +227,9 @@ def crear_parser() -> argparse.ArgumentParser:
     mercados.add_argument("--hasta", type=fecha_iso)
     bonos = subcomandos.add_parser("bonos")
     bonos.add_argument("--desde", type=fecha_iso)
+    subcomandos.add_parser("dividendos")
+    es_horario = subcomandos.add_parser("es-horario")
+    es_horario.add_argument("--dias", type=int, default=10)
     subastas = subcomandos.add_parser("subastas")
     subastas.add_argument("--desde", type=fecha_iso)
     subcomandos.add_parser("calendario")
@@ -206,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
                 ejecutar_mercados(conn, argumentos.desde, argumentos.hasta)
             elif argumentos.comando == "bonos":
                 ejecutar_bonos(conn, argumentos.desde)
+            elif argumentos.comando == "dividendos":
+                ejecutar_dividendos(conn)
+            elif argumentos.comando == "es-horario":
+                ejecutar_es_horario(conn, argumentos.dias)
             elif argumentos.comando == "subastas":
                 ejecutar_subastas(conn, argumentos.desde)
             elif argumentos.comando == "calendario":
@@ -219,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
                 with registrar_ejecucion(conn, "todo") as ejecucion:
                     ejecucion.registros = _ingestar_mercados(conn, argumentos.desde, argumentos.hasta)
                     ejecucion.registros += _ingestar_bonos(conn, argumentos.desde)
+                    ejecucion.registros += _ingestar_dividendos(conn)
+                    ejecucion.registros += _ingestar_es_horario(conn, 10)
                     ejecucion.registros += _ingestar_subastas(conn, argumentos.desde)
                     ejecucion.registros += _ingestar_calendario(conn)
 
