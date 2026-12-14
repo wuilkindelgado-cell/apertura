@@ -33,6 +33,7 @@ from apertura.modelo.backtest import (
     ajustar_rango_cqr,
     cargar_datos_postgres,
     columnas_features,
+    filas_entrenables,
 )
 
 REGISTRO = logging.getLogger(__name__)
@@ -179,9 +180,7 @@ def predecir(
     fila = dataset.loc[dataset["fecha"] == pd.Timestamp(fecha)]
     if fila.empty:
         raise RuntimeError(f"No se pudo construir la fila objetivo para {fecha}")
-    entrenamiento = dataset.loc[
-        (dataset["fecha"] < pd.Timestamp(fecha)) & dataset[f"gap_pct_{objetivo}"].notna()
-    ].copy()
+    entrenamiento = filas_entrenables(dataset.loc[dataset["fecha"] < pd.Timestamp(fecha)], momento, objetivo)
     if len(entrenamiento) < 2:
         raise RuntimeError("No hay suficientes datos históricos para entrenar el rango")
     columnas = columnas_features(dataset)
