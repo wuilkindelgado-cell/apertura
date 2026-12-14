@@ -1,6 +1,12 @@
+---
+tags: [diseño, arquitectura]
+estado: para revisar
+fecha: 2026-12-14
+---
+
 # Arquitectura — Apertura
 
-> Versión 0.1 · 2026-12-14 · Basada en [requerimientos.md](requerimientos.md) y [modelo-datos.md](modelo-datos.md)
+> Volver a [[Inicio]] · Basada en [[requerimientos]] y [[modelo-datos]] · El porqué de cada pieza: [[decisiones]]
 
 ## 1. Vista general
 
@@ -77,7 +83,13 @@ flowchart LR
 
 ## 3. El modelo
 
-- **Objetivo:** `1` si `apertura(t) > cierre(t-1)` del VOO, si no `0`.
+- **Un modelo por activo** (VOO y ES), cada uno con dos partes que se versionan juntas:
+  - **Clasificador:** `1` si `apertura(t) > cierre(t-1)`, si no `0` → probabilidad de alza.
+  - **Regresión cuantílica:** predice los percentiles 10, 50 y 90 de la variación % de apertura → rango del 80 % y valor central.
+- **Dato histórico del ES:** el precio del ES exactamente a las 9:30 y 16:00 ET no existe gratis con años de historia
+  (yfinance solo guarda unas semanas de datos minuto a minuto). Para el backtest se usa como aproximación la variación
+  cierre→apertura del SPY, que se mueve casi igual; desde el día 1 el pipeline guarda sus propias capturas del ES
+  (tabla `precio_puntual`) y, al juntar meses de datos reales, el modelo del ES se reentrena con ellas.
 - **Features** (variables de entrada), calculadas solo con datos disponibles **antes** de la hora de predicción
   (si no, el backtest mentiría):
   - Mercado: retorno y volatilidad recientes del VOO, VIX, futuros ES/NQ (variación nocturna), Asia, Europa, DXY, petróleo, oro.
@@ -86,28 +98,24 @@ flowchart LR
   - Noticias: sentimiento medio y volumen por categoría (fed, política, macro…) en las últimas 24 h.
   - Calendario: ¿hay FOMC, CPI o empleo hoy?, día de la semana.
 - **Algoritmo:** regresión logística (línea base interpretable) y **LightGBM** (árboles de decisión potenciados),
-  con probabilidades **calibradas** (que un 60 % signifique de verdad 60 %).
+  con probabilidades **calibradas** (que un 60 % signifique de verdad 60 %); para el rango, LightGBM con pérdida cuantílica.
 - **Validación:** *walk-forward* — entrenar con años 1..N, probar con el año N+1, avanzar y repetir.
 - **Explicación:** **SHAP** (calcula cuánto empujó cada feature la predicción) → los 5 factores principales
   y las noticias más relevantes se pasan a **Gemini API (plan gratuito)**, que redacta 3–5 frases en español.
   Si se agota la cuota, se usa una plantilla de texto con los mismos factores.
 
-## 4. Stack y decisiones (ADR)
+## 4. Stack
 
-ADR = *Architecture Decision Record*: qué se decidió, por qué y qué se descartó.
+| Capa | Tecnología |
+|---|---|
+| Pipeline y modelo | Python 3.12 · pandas · scikit-learn · LightGBM · SHAP · FinBERT |
+| Ejecución programada | GitHub Actions (cron) |
+| Datos y login | Supabase: PostgreSQL + Auth + Storage |
+| App | React + Vite + TypeScript + Tailwind + shadcn/ui · Recharts |
+| Móvil | PWA (iOS) · Capacitor (Android) · Web Push + FCM |
+| Explicación IA | Gemini API (plan gratis) + plantilla de respaldo |
 
-| # | Decisión | Por qué | Descartado |
-|---|---|---|---|
-| 1 | **Python 3.12** para el pipeline (pandas, scikit-learn, LightGBM, SHAP, transformers) | Es el estándar para datos y ML; todas las librerías financieras están ahí. | Node.js (ecosistema de ML pobre). |
-| 2 | **GitHub Actions** como ejecutor programado | Gratis, ya usamos GitHub, logs y reintentos incluidos, nada que mantener encendido. | Railway/servidor propio (cuesta), Supabase Edge Functions (no corren Python/ML). |
-| 3 | **Supabase** (Postgres + Auth + Storage) | Plan gratis suficiente; login por invitación sin programarlo; RLS da seguridad sin backend propio. | Firebase (NoSQL, peor para series de tiempo y consultas SQL). |
-| 4 | **Sin API backend propia** en la V1: la app lee Supabase directo | Menos piezas, menos costo. Toda la lógica pesada vive en el pipeline. | FastAPI en un servidor (se añade si un día hace falta lógica en vivo). |
-| 5 | **React + Vite + TypeScript + Tailwind + shadcn/ui**, gráficos con **Recharts** | PWA fácil con `vite-plugin-pwa`; shadcn/ui da componentes listos; exporta estático, ideal para Capacitor. | Next.js (su servidor no aporta aquí y complica Capacitor). |
-| 6 | **PWA para iOS + Capacitor para Android** | Un solo código para las dos plataformas. iOS 16.4+ admite push en PWA instalada. | App nativa iOS (requiere Mac y cuenta Apple de $99/año). |
-| 7 | **Web Push (VAPID)** para PWA y **Firebase Cloud Messaging** para Android | Ambos gratis; el pipeline envía con `pywebpush` y `firebase-admin`. | OneSignal (otro proveedor más con datos de usuarios). |
-| 8 | **FinBERT** local para sentimiento | Modelo gratuito especializado en texto financiero; corre en CPU en Actions. | LLM para todo (límites de cuota del plan gratis). |
-| 9 | **Gemini API, plan gratis**, solo para redactar la explicación | La tarea es poca (2 llamadas al día) y el plan gratis alcanza. Hay alternativa sin IA. | API de pago (presupuesto $0). |
-| 10 | **Monorepo** (un solo repositorio con `pipeline/`, `app/`, `supabase/`, `docs/`) | Un proyecto, un tablero, un historial. | Repos separados (más coordinación para una sola persona). |
+El porqué de cada elección y lo que se descartó está en [[decisiones]] (ADR-001 a ADR-012).
 
 ## 5. Estructura del repositorio (prevista)
 

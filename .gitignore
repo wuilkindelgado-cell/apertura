@@ -29,3 +29,7 @@ app/android/.gradle/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Obsidian (estado local de la ventana)
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
