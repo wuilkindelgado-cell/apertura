@@ -115,7 +115,7 @@ flowchart LR
 | Móvil | PWA (iOS) · Capacitor (Android) · Web Push + FCM |
 | Explicación IA | Gemini API (plan gratis) + plantilla de respaldo |
 
-El porqué de cada elección y lo que se descartó está en [[decisiones]] (ADR-001 a ADR-012).
+El porqué de cada elección y lo que se descartó está en [[decisiones]] (ADR-001 a ADR-014).
 
 ## 5. Estructura del repositorio (prevista)
 
@@ -153,7 +153,7 @@ Apertura/
 |---|---|---|
 | Supabase Free | 500 MB de base de datos; pausa el proyecto tras 7 días sin actividad | Bajo: los jobs diarios lo mantienen activo; guardar solo titulares y resúmenes. |
 | GitHub Actions | 2 000 min/mes en repos privados | Bajo: ~3 jobs × ~5 min × 22 días ≈ 330 min + entrenamiento. |
-| yfinance | No es una API oficial; puede romperse | Medio: respaldo con Stooq y alerta si falla. |
+| yfinance | No es una API oficial; puede romperse | Medio: reintentos y alerta si falla (Stooq se descartó, ADR-014). |
 | Gemini Free | Cuota diaria limitada | Bajo: 2 llamadas/día y plantilla de respaldo. |
 | Vercel Hobby | Solo uso no comercial | Correcto mientras sea un grupo privado. |
 

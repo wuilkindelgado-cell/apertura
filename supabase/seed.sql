@@ -15,7 +15,10 @@ insert into public.serie (codigo, nombre, tipo, proveedor, region, es_objetivo) 
   ('DGS2', 'Rendimiento del Tesoro a 2 años', 'bono', 'fred', 'EE.UU.', false),
   ('DGS10', 'Rendimiento del Tesoro a 10 años', 'bono', 'fred', 'EE.UU.', false),
   ('T10Y2Y', 'Diferencial Tesoro 10 años menos 2 años', 'bono', 'fred', 'EE.UU.', false),
+  -- FRED solo publica ~3 años de esta serie (licencia de ICE): sirve para la app, no para el backtest largo.
   ('BAMLH0A0HYM2', 'Opción ajustada de spread high yield', 'bono', 'fred', 'EE.UU.', false),
+  -- Spread de crédito con historia larga para el backtest: bonos corporativos Baa (Moody's) menos el bono a 10 años.
+  ('BAA10Y', 'Spread corporativo Baa vs. bono a 10 años', 'bono', 'fred', 'EE.UU.', false),
   ('WALCL', 'Activos totales de la Reserva Federal', 'macro', 'fred', 'EE.UU.', false)
 on conflict (codigo) do nothing;
 

@@ -22,3 +22,18 @@ Fase 0 — Diseño. Todavía no hay código.
 
 Python (pipeline y modelo) · GitHub Actions (tareas programadas) · Supabase (Postgres + Auth) ·
 React + Vite (PWA) · Capacitor (Android).
+
+## Pipeline de datos (Python)
+
+Requiere [uv](https://docs.astral.sh/uv/) y un `.env` en la raíz con `DATABASE_URL` (ver `.env.example`).
+
+```bash
+cd pipeline
+uv sync                                                    # instala dependencias
+uv run python -m apertura.ingesta todo --desde 2015-01-01  # carga histórica de mercados y bonos
+uv run python -m apertura.ingesta todo                     # carga incremental (últimos días)
+uv run python -m apertura.ingesta puntual --hora 09:30     # precio del ES a una hora exacta
+uv run pytest                                              # pruebas (integración si TEST_DATABASE_URL apunta a un Postgres)
+```
+
+Base de datos: `bash supabase/tests/run_tests.sh` aplica las migraciones en un Postgres 16 de Docker y prueba la seguridad (RLS).
