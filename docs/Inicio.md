@@ -10,11 +10,14 @@ tags: [indice]
 ## Método (en orden)
 
 1. ✅ [[requerimientos]]: qué hace la V1 y cuándo está terminada
-2. 🟡 [[modelo-datos]]: tablas y relaciones (fuente: `modelo-datos.dbml`)
-3. 🟡 [[arquitectura]]: piezas del sistema y horario diario
+2. ✅ [[modelo-datos]]: tablas y relaciones (fuente: `modelo-datos.dbml`)
+3. ✅ [[arquitectura]]: piezas del sistema y horario diario
    - [[decisiones]]: por qué cada tecnología (ADR-001 a ADR-012)
-4. 🟡 [[wireframes]]: bocetos de las 7 pantallas (Excalidraw)
-5. ⬜ Fases 1–5 → tablero en GitHub Projects
+4. ✅ [[wireframes]]: bocetos de las 7 pantallas (Excalidraw)
+5. 🟡 Fase 1 — Datos
+   - 🟡 [[configuracion-cuentas]]: crear cuentas y claves (issue #3)
+   - ✅ Migraciones de Supabase + pruebas RLS (issue #4) → `supabase/`
+6. ⬜ Fases 2–5 → tablero en GitHub Projects
 
 ## Referencia
 

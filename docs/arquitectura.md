@@ -141,8 +141,9 @@ Apertura/
 
 ## 6. Seguridad y secretos
 
-- Claves (Supabase *service role*, FRED, Gemini, VAPID, Firebase) solo en **GitHub Secrets** y `.env` local
-  (ignorado por git). La app usa únicamente la clave pública *anon* de Supabase, limitada por RLS.
+- Claves (Supabase *secret key* `sb_secret_`, FRED, Gemini, VAPID, Firebase) solo en **GitHub Secrets** y `.env` local
+  (ignorado por git). La app usa únicamente la *publishable key* pública de Supabase (`sb_publishable_`), limitada por RLS.
+  Las claves antiguas `anon`/`service_role` no se usan: Supabase las retira a principios de 2027.
 - Registro público desactivado en Supabase Auth; el admin invita por correo.
 - Aviso legal visible: la app no es asesoría financiera.
 

@@ -6,6 +6,9 @@
 - Una tarea por rama; nunca commits directos en `main`.
 - Modelo: las features solo pueden usar datos disponibles ANTES de la hora de la predicción (evitar *look-ahead*).
   Todo cambio del modelo se valida con el backtest *walk-forward* y se compara con las líneas base.
+- Base de datos: migraciones SQL en `supabase/migrations/` (nunca editar una ya aplicada: crear otra). Probar con
+  `bash supabase/tests/run_tests.sh` (Postgres 16 en Docker + prueba de RLS); también corre en CI en cada PR.
+- Supabase: usar claves `sb_publishable_` / `sb_secret_`; las `anon`/`service_role` se retiran en 2027.
 - Secretos solo en `.env` (ignorado) y GitHub Secrets. Presupuesto de infraestructura: $0.
 - `docs/` es una bóveda de Obsidian: notas con propiedades YAML (tags, estado, fecha) y enlaces `[[nota]]`; índice en `docs/Inicio.md`; términos nuevos a `docs/glosario.md`.
 - Decisiones nuevas de arquitectura → nuevo ADR al final de `docs/decisiones.md`.

@@ -1,0 +1,17 @@
+# Integración continua: corre en cada pull request y en cada push a main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  base-de-datos:
+    name: Migraciones y RLS (Postgres 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar migraciones y ejecutar pruebas de RLS
+        run: bash supabase/tests/run_tests.sh
