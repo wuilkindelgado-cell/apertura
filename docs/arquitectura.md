@@ -23,8 +23,7 @@ Tres piezas, sin servidor propio que mantener:
 ```mermaid
 flowchart LR
     subgraph Fuentes["Fuentes gratuitas"]
-        RSS["RSS noticias<br/>Yahoo, CNBC, Fed, Tesoro"]
-        GDELT["GDELT<br/>noticias globales"]
+        RSS["RSS noticias<br/>Fed, Casa Blanca, CNBC,<br/>MarketWatch, Yahoo"]
         YF["yfinance / Stooq<br/>futuros, índices, VIX, DXY"]
         FRED["FRED API<br/>bonos, curva, balance Fed"]
         TES["Treasury Fiscal Data<br/>subastas de deuda"]

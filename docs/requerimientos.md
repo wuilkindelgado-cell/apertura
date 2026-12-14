@@ -38,7 +38,7 @@ No hay registro público: solo se entra por invitación.
 
 | Bloque | Qué se recoge | Fuente gratuita propuesta |
 |---|---|---|
-| Noticias financieras y políticas de EE. UU. | Titulares y resumen: Fed, Tesoro, Casa Blanca, Congreso, macro, grandes empresas | RSS (Yahoo Finance, CNBC, MarketWatch, Fed, Tesoro), GDELT, Google News RSS |
+| Noticias financieras y políticas de EE. UU. | Titulares y resumen: Fed, Tesoro, Casa Blanca, Congreso, macro, grandes empresas | RSS (Fed, Casa Blanca, CNBC, MarketWatch, Yahoo Finance); ver ADR-016 |
 | Mercados globales | Futuros S&P 500 / Nasdaq, Asia (Nikkei, Hang Seng), Europa (Euro Stoxx 50, DAX), VIX, dólar (DXY), petróleo, oro | yfinance (con Stooq como respaldo) |
 | Bonos y deuda de EE. UU. | Rendimientos 2 y 10 años, curva 10a–2a, spreads de crédito, balance de la Fed (compra/venta de deuda: QE/QT) | FRED API |
 | Subastas del Tesoro | Resultado de subastas: monto, tasa, *bid-to-cover* (demanda), % de compradores extranjeros | Treasury Fiscal Data API |

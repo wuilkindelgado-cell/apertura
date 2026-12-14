@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pandas as pd
 import pytest
 
 from apertura.db import (
+    insertar_noticias,
     registrar_ejecucion,
     upsert_eventos,
     upsert_observaciones,
@@ -94,3 +95,23 @@ def test_upserts_de_subastas_y_eventos_son_idempotentes(conexion_integracion) ->
         assert cursor.fetchone() == (1, "FRN")
         cursor.execute("select count(*), max(real), max(fuente) from evento_economico")
         assert cursor.fetchone() == (1, "0.3%", "BEA")
+
+
+def test_insertar_noticias_es_idempotente(conexion_integracion) -> None:
+    noticia = {
+        "fuente_id": 1,
+        "titulo": "La Reserva Federal publica un comunicado",
+        "url": "https://ejemplo.test/noticia",
+        "publicada_en": datetime(2026, 1, 2, tzinfo=UTC),
+        "resumen": "Resumen de prueba",
+        "categoria": "fed",
+        "sentimiento": None,
+        "relevancia": 0.8,
+    }
+
+    assert insertar_noticias(conexion_integracion, [noticia]) == 1
+    assert isinstance(noticia["id_noticia"], int)
+    assert insertar_noticias(conexion_integracion, [noticia]) == 0
+    with conexion_integracion.cursor() as cursor:
+        cursor.execute("select count(*) from noticia where url = %s", (noticia["url"],))
+        assert cursor.fetchone() == (1,)

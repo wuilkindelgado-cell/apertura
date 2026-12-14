@@ -117,3 +117,13 @@ fecha: 2026-12-14
 - **Limitación:** el ICS de BLS solo trae el año en curso; las fechas del año siguiente aparecen cuando BLS las publica
   (el job diario las recoge solo).
 - **Riesgo:** el HTML de la Fed puede cambiar de formato; el parseo tiene pruebas con una copia real y el job avisa si no encuentra reuniones.
+
+## ADR-016: Noticias por RSS y sentimiento con FinBERT en CPU
+
+- **Estado:** aceptada (2026-12-14), tras probar cada fuente en vivo.
+- **Fuentes activas:** Reserva Federal, Casa Blanca, CNBC, MarketWatch y Yahoo Finance (titulares del S&P 500), todas por RSS.
+- **Sentimiento:** FinBERT (`ProsusAI/finbert`) en CPU: sentimiento = p(positivo) − p(negativo), de −1 a 1. Solo se calcula para noticias nuevas.
+  `torch` se instala desde el índice *solo CPU* de PyTorch (el de PyPI en Linux trae CUDA, ~2 GB) y en un grupo opcional `nlp`.
+- **Descartado:** GDELT (responde 429 por su límite de 1 petición cada 5 s), los RSS de Tesoro y Yahoo antiguos (404) y Google News RSS
+  (condiciones de uso poco claras para uso automatizado).
+- **Riesgo:** los RSS pueden cambiar de URL; cada fuente falla por separado sin detener a las demás, y queda en la bitácora del pipeline.
