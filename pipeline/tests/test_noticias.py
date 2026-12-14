@@ -5,6 +5,7 @@ import pytest
 
 from apertura.fuentes.noticias import (
     FuenteNoticias,
+    categoria_defecto_fuente,
     categoria_noticia,
     parsear_rss,
     relevancia_noticia,
@@ -131,3 +132,25 @@ def test_relevancia_aumenta_por_fuente_y_mercado() -> None:
     assert relevancia_noticia("Wall Street market update", "", "empresas") > relevancia_noticia(
         "Actualización", "", "empresas"
     )
+
+
+def test_categoria_usa_palabras_completas() -> None:
+    # Antes "fed" coincidía dentro de "FedEx" y "oil" dentro de "turmoil".
+    assert categoria_noticia("FedEx shares jump after earnings", "", "empresas") == "empresas"
+    assert categoria_noticia("Retailer stock in turmoil after CEO exit", "", "empresas") == "empresas"
+    assert categoria_noticia("Fed's Musalem sees more rate hikes", "", "empresas") == "fed"
+    assert categoria_noticia("India's largest airline cancels flights", "", "empresas") == "global"
+
+
+def test_categoria_supera_80_por_ciento_en_titulares_etiquetados() -> None:
+    # Conjunto "prueba": titulares reales etiquetados a mano que NO se usaron para ajustar las reglas.
+    import csv
+
+    ruta = Path(__file__).parent / "fixtures" / "noticias_etiquetadas.csv"
+    filas = [f for f in csv.DictReader(ruta.open(encoding="utf-8")) if f["conjunto"] == "prueba"]
+    assert len(filas) >= 50
+    aciertos = sum(
+        categoria_noticia(f["titulo"], f["resumen"], categoria_defecto_fuente(f["fuente"])) == f["categoria"]
+        for f in filas
+    )
+    assert aciertos / len(filas) >= 0.8

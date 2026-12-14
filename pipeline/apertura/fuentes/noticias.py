@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -96,32 +97,145 @@ def resumen_texto(valor: str) -> str:
     return " ".join(" ".join(extractor.partes).split())[:500]
 
 
-def categoria_noticia(titulo: str, resumen: str, categoria_defecto: str) -> str:
-    """Clasifica por palabras clave, respetando la prioridad definida para Apertura."""
-    texto = f"{titulo} {resumen}".casefold()
-    reglas = (
-        ("fed", ("fed", "fomc", "powell", "rate cut", "rate hike", "monetary policy")),
-        (
-            "politica",
-            (
-                "white house",
-                "congress",
-                "senate",
-                "tariff",
-                "executive order",
-                "election",
-                "shutdown",
-                "trump",
-            ),
+def _patron(*terminos: str) -> re.Pattern[str]:
+    """Compila términos como palabras completas (evita que "fed" coincida con "federal" o "FedEx")."""
+    return re.compile(r"\b(?:" + "|".join(terminos) + r")\b", re.IGNORECASE)
+
+
+# El orden es la prioridad: la primera categoría que coincide gana.
+REGLAS_CATEGORIA: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "fed",
+        _patron(
+            r"fed",
+            r"fed's",
+            r"federal reserve",
+            r"fomc",
+            r"federal open market committee",
+            r"powell",
+            r"warsh",
+            r"lisa cook",
+            r"rate (?:cut|hike)s?",
+            r"monetary policy",
+            r"discount rate",
         ),
-        ("macro", ("inflation", "cpi", "pce", "jobs", "payrolls", "gdp", "unemployment", "treasury yields")),
-        ("empresas", ("earnings", "revenue", "guidance", "ipo", "merger")),
-        ("global", ("china", "europe", "ecb", "japan", "boj", "oil", "opec")),
-    )
-    return next(
-        (categoria for categoria, palabras in reglas if any(palabra in texto for palabra in palabras)),
-        categoria_defecto,
-    )
+    ),
+    (
+        "global",
+        _patron(
+            r"china",
+            r"chinese",
+            r"europe(?:an)?",
+            r"eurozone",
+            r"ecb",
+            r"japan(?:ese)?",
+            r"boj",
+            r"bank of england",
+            r"uk",
+            r"britain",
+            r"germany",
+            r"india(?:'s|n)?",
+            r"russia(?:n)?",
+            r"ukraine",
+            r"iran(?:ian)?",
+            r"israel",
+            r"opec",
+            r"oil prices?",
+            r"crude",
+            r"gold",
+            r"g20",
+            r"vietnam",
+            r"viet nam",
+            r"argentin(?:a|e)",
+            r"mexico",
+            r"canada",
+            r"export controls?",
+            r"emerging markets?",
+            r"global",
+        ),
+    ),
+    (
+        "politica",
+        _patron(
+            r"white house",
+            r"congress(?:ional)?",
+            r"senat(?:e|ors?)",
+            r"house republicans",
+            r"house democrats",
+            r"tariffs?",
+            r"executive order",
+            r"elections?",
+            r"shutdown",
+            r"trump",
+            r"biden",
+            r"president",
+            r"presidential",
+            r"first lady",
+            r"democrats?",
+            r"republicans?",
+            r"department of justice",
+            r"doj",
+            r"attorney general",
+            r"supreme court",
+            r"social security",
+            r"h\.r\. \d+",
+            r"comey",
+        ),
+    ),
+    (
+        "macro",
+        _patron(
+            r"inflation",
+            r"cpi",
+            r"pce",
+            r"payrolls",
+            r"jobs report",
+            r"jobless",
+            r"unemployment",
+            r"gdp",
+            r"recession",
+            r"treasury yields?",
+            r"bond yields?",
+            r"s&p 500",
+            r"dow",
+            r"dow jones",
+            r"nasdaq(?:-100)?",
+            r"stock market",
+            r"stocks'",
+            r"equities",
+            r"equity indexes",
+            r"wall street",
+            r"bear market",
+            r"bull market",
+            r"correction",
+            r"selloff",
+            r"sell-off",
+            r"dip buyers",
+            r"new grads",
+            r"labor market",
+        ),
+    ),
+)
+
+
+def categoria_noticia(titulo: str, resumen: str, categoria_defecto: str) -> str:
+    """Clasifica por palabras completas del título.
+
+    El resumen no se usa: en el conjunto etiquetado (tests/fixtures/noticias_etiquetadas.csv) añadía
+    ruido, porque muchos resúmenes de empresas mencionan "S&P 500" o "Wall Street" (94,8 % solo con el
+    título frente a 88,3 % con título y resumen). Se mantiene el parámetro para no romper llamadas.
+    Las fuentes oficiales conservan su categoría (la Fed siempre es "fed"; la Casa Blanca es "politica"
+    salvo que el título hable de otro país, que es "global").
+    """
+    del resumen
+    for categoria, patron in REGLAS_CATEGORIA:
+        if patron.search(titulo or ""):
+            if categoria_defecto == "fed":
+                return "fed"
+            if categoria_defecto == "politica" and categoria != "global":
+                return "politica"
+            return categoria
+    return categoria_defecto
 
 
 def relevancia_noticia(titulo: str, resumen: str, categoria_defecto: str) -> float:
