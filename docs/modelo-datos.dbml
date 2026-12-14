@@ -1,0 +1,165 @@
+// NISHA — modelo de datos v0.1 (2026-12-14)
+// Ver docs/modelo-datos.md para las notas de diseño.
+
+Project nisha {
+  database_type: 'PostgreSQL'
+}
+
+Table perfil {
+  id uuid [pk, note: '= auth.users.id (Supabase Auth)']
+  nombre text
+  rol text [not null, default: 'miembro', note: 'admin | miembro']
+  creado_en timestamptz [default: `now()`]
+}
+
+Table suscripcion_push {
+  id bigint [pk, increment]
+  perfil_id uuid [ref: > perfil.id, not null]
+  plataforma text [not null, note: 'web | android']
+  endpoint_o_token text [not null, unique]
+  claves jsonb [note: 'p256dh y auth (solo web push)']
+  creado_en timestamptz [default: `now()`]
+}
+
+Table fuente {
+  id int [pk, increment]
+  nombre text [not null]
+  tipo text [not null, note: 'rss | api']
+  url text [not null]
+  activa bool [default: true]
+}
+
+Table noticia {
+  id bigint [pk, increment]
+  fuente_id int [ref: > fuente.id]
+  titulo text [not null]
+  url text [not null, unique]
+  publicada_en timestamptz [not null]
+  resumen text
+  categoria text [note: 'fed | politica | macro | empresas | global']
+  sentimiento real [note: '-1 a 1']
+  relevancia real [note: '0 a 1']
+}
+
+Table serie {
+  id int [pk, increment]
+  codigo text [not null, unique, note: 'ES=F, ^N225, DGS10, WALCL...']
+  nombre text
+  tipo text [note: 'etf | futuro | indice | bono | divisa | materia_prima | macro']
+  proveedor text [note: 'yfinance | fred | tesoro']
+  region text
+}
+
+Table precio_diario {
+  serie_id int [ref: > serie.id]
+  fecha date
+  apertura numeric
+  maximo numeric
+  minimo numeric
+  cierre numeric
+  volumen bigint
+  indexes { (serie_id, fecha) [pk] }
+}
+
+Table observacion {
+  serie_id int [ref: > serie.id]
+  fecha date
+  valor numeric
+  indexes { (serie_id, fecha) [pk] }
+}
+
+Table subasta_tesoro {
+  id bigint [pk, increment]
+  fecha date [not null]
+  tipo text [note: 'bill | note | bond | TIPS']
+  plazo text
+  monto_ofrecido numeric
+  tasa_alta numeric
+  bid_to_cover numeric
+  pct_indirectos numeric
+}
+
+Table evento_economico {
+  id bigint [pk, increment]
+  fecha_hora timestamptz [not null]
+  nombre text [not null]
+  tipo text [note: 'fomc | cpi | empleo | pib | subasta | discurso']
+  importancia smallint [note: '1 a 3']
+  previsto text
+  real text
+  anterior text
+}
+
+Table modelo {
+  id int [pk, increment]
+  version text [not null, unique]
+  algoritmo text
+  entrenado_en timestamptz
+  datos_desde date
+  datos_hasta date
+  acierto_backtest real
+  auc_backtest real
+  parametros jsonb
+  activo bool [default: false]
+}
+
+Table prediccion {
+  id bigint [pk, increment]
+  modelo_id int [ref: > modelo.id, not null]
+  fecha_objetivo date [not null]
+  momento text [not null, note: 'nocturna | premarket']
+  generada_en timestamptz [default: `now()`]
+  prob_alza real [not null]
+  direccion text [note: 'alza | baja | neutral']
+  confianza text [note: 'baja | media | alta']
+  factores jsonb
+  explicacion text
+  indexes { (fecha_objetivo, momento, modelo_id) [unique] }
+}
+
+Table prediccion_noticia {
+  prediccion_id bigint [ref: > prediccion.id]
+  noticia_id bigint [ref: > noticia.id]
+  peso real
+  indexes { (prediccion_id, noticia_id) [pk] }
+}
+
+Table resultado {
+  fecha date [pk]
+  cierre_anterior numeric
+  apertura numeric
+  variacion_pct real
+  direccion_real text [note: 'alza | baja']
+}
+
+Table cartera_simulada {
+  id bigint [pk, increment]
+  perfil_id uuid [ref: > perfil.id, not null]
+  nombre text
+  capital_inicial numeric [default: 10000]
+  umbral_prob real [default: 0.55]
+  creada_en timestamptz [default: `now()`]
+}
+
+Table operacion_simulada {
+  id bigint [pk, increment]
+  cartera_id bigint [ref: > cartera_simulada.id, not null]
+  prediccion_id bigint [ref: > prediccion.id]
+  fecha date [not null]
+  accion text [note: 'compra | sin_operar']
+  precio_entrada numeric
+  precio_salida numeric
+  cantidad numeric
+  comision numeric
+  ganancia numeric
+}
+
+Table ejecucion_pipeline {
+  id bigint [pk, increment]
+  tarea text [not null]
+  inicio timestamptz
+  fin timestamptz
+  estado text [note: 'ok | error']
+  registros int
+  error text
+}

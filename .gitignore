@@ -1,0 +1,31 @@
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+firebase-service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+pipeline/datos/
+pipeline/modelos/*.pkl
+
+# Node / app
+node_modules/
+dist/
+.vite/
+app/android/app/build/
+app/android/.gradle/
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
