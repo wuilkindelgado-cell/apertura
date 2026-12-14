@@ -23,6 +23,16 @@ describe("pantallas", () => {
     expect(screen.getByRole("heading", { name: "Historial" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Simulación" })).toBeInTheDocument()
   })
+  it("explica cuándo no hay operaciones simuladas", () => {
+    render(
+      <Simulacion
+        datos={{ capitalInicial: 10000, valorActual: 10000, evolucion: [], operaciones: [] }}
+      />,
+    )
+    expect(
+      screen.getByText("La simulación empieza con la próxima predicción nocturna."),
+    ).toBeInTheDocument()
+  })
   it("renderiza calendario y ajustes", async () => {
     render(
       <>

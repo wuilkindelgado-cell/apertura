@@ -408,23 +408,48 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
     async simulacion(activo) {
       const { data: cartera, error } = await supabase
         .from("cartera_simulada")
-        .select("id, capital_inicial, operacion_simulada(fecha, accion, ganancia)")
+        .select(
+          "id, capital_inicial, serie:serie_id!inner(codigo), operacion_simulada(fecha, accion, ganancia)",
+        )
         .eq("serie.codigo", activo)
         .limit(1)
-        .single()
+        .maybeSingle()
       if (error) throw error
+      if (!cartera) {
+        return { capitalInicial: 10000, valorActual: 10000, evolucion: [], operaciones: [] }
+      }
       const fila = cartera as unknown as Fila
       const capital = numero(fila.capital_inicial)
       const operaciones = (
         Array.isArray(fila.operacion_simulada) ? fila.operacion_simulada : []
       ) as Fila[]
+      const { data: evolucion, error: errorEvolucion } = await supabase
+        .from("v_cartera_evolucion")
+        .select("fecha, valor_cartera, valor_mantener")
+        .eq("cartera_id", fila.id)
+        .order("fecha")
+      if (errorEvolucion) throw errorEvolucion
+      const historial = (evolucion ?? []) as unknown as Fila[]
+      const operacionesOrdenadas = [...operaciones].sort((a, b) =>
+        String(b.fecha).localeCompare(String(a.fecha)),
+      )
       return {
         capitalInicial: capital,
-        valorActual: capital + operaciones.reduce((total, op) => total + numero(op.ganancia), 0),
-        evolucion: [],
-        operaciones: operaciones.map((op) => ({
+        valorActual:
+          historial.length > 0
+            ? numero(historial[historial.length - 1].valor_cartera)
+            : capital + operaciones.reduce((total, op) => total + numero(op.ganancia), 0),
+        evolucion: historial.map((filaEvolucion) => ({
+          fecha: String(filaEvolucion.fecha),
+          cartera: numero(filaEvolucion.valor_cartera),
+          mantener: numero(filaEvolucion.valor_mantener),
+        })),
+        operaciones: operacionesOrdenadas.map((op) => ({
           fecha: String(op.fecha),
-          accion: String(op.accion),
+          accion:
+            op.accion === "compra"
+              ? `Compra y venta ${activo === "VOO" ? "VOO" : "ES"}`
+              : "Sin operar",
           ganancia: numero(op.ganancia),
         })),
       }

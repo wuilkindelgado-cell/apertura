@@ -346,18 +346,22 @@ export function Simulacion({ datos }: { datos: SimulacionDatos }) {
       <h2>Operaciones</h2>
       <Card>
         <CardContent>
-          {datos.operaciones.map((op) => (
-            <div className="operation" key={`${op.fecha}-${op.accion}`}>
-              <span>
-                <b>{op.accion}</b>
-                <small>{op.fecha}</small>
-              </span>
-              <b className={op.ganancia >= 0 ? "positive" : "negative"}>
-                {op.ganancia >= 0 ? "+" : ""}
-                {moneda.format(op.ganancia)}
-              </b>
-            </div>
-          ))}
+          {datos.operaciones.length === 0 ? (
+            <p className="subtle">La simulación empieza con la próxima predicción nocturna.</p>
+          ) : (
+            datos.operaciones.map((op) => (
+              <div className="operation" key={`${op.fecha}-${op.accion}`}>
+                <span>
+                  <b>{op.accion}</b>
+                  <small>{op.fecha}</small>
+                </span>
+                <b className={op.ganancia >= 0 ? "positive" : "negative"}>
+                  {op.ganancia >= 0 ? "+" : ""}
+                  {moneda.format(op.ganancia)}
+                </b>
+              </div>
+            ))
+          )}
         </CardContent>
       </Card>
     </section>

@@ -49,6 +49,12 @@ begin
   ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50);
   insert into public.resultado (serie_id, fecha, variacion_pct, direccion_real)
   values (v_serie, date '2026-12-15', 0.30, 'alza');
+  insert into public.operacion_simulada (
+    cartera_id, fecha, accion, precio_entrada, precio_salida, cantidad, comision, ganancia
+  )
+  select id, date '2026-12-15', 'compra', 100, 101, 100, 0, 100
+  from public.cartera_simulada
+  where perfil_id in (v_a, v_b);
   insert into public.dividendo (serie_id, fecha, monto)
   values (v_serie, date '2026-09-28', 1.823457);
   insert into public.ejecucion_pipeline (tarea, estado, registros)
@@ -67,6 +73,7 @@ declare
   v_predicciones integer;
   v_dividendos integer;
   v_vista integer;
+  v_evolucion integer;
   v_pipeline integer;
   v_fallo boolean;
 begin
@@ -107,6 +114,11 @@ begin
   select count(*) into v_vista from public.v_acierto;
   if v_predicciones <> 1 or v_vista <> 1 then
     raise exception 'Fallo: Beto no pudo leer la predicción o v_acierto';
+  end if;
+
+  select count(*) into v_evolucion from public.v_cartera_evolucion;
+  if v_evolucion <> 1 then
+    raise exception 'Fallo: Beto pudo ver la evolución de la cartera de Ana';
   end if;
 
   select count(*) into v_dividendos from public.dividendo;
