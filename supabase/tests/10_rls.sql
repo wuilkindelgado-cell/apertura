@@ -1,0 +1,205 @@
+-- Pruebas de aislamiento y permisos de la política RLS.
+do $$
+declare
+  v_a uuid;
+  v_b uuid;
+begin
+  insert into auth.users (email, raw_user_meta_data)
+  values
+    ('ana@prueba.local', '{"nombre":"Ana"}'::jsonb),
+    ('beto@prueba.local', '{"nombre":"Beto"}'::jsonb);
+
+  select id into v_a from auth.users where email = 'ana@prueba.local';
+  select id into v_b from auth.users where email = 'beto@prueba.local';
+
+  if (select nombre from public.perfil where id = v_a) is distinct from 'Ana'
+     or (select rol from public.perfil where id = v_a) is distinct from 'miembro'
+     or (select nombre from public.perfil where id = v_b) is distinct from 'Beto'
+     or (select rol from public.perfil where id = v_b) is distinct from 'miembro' then
+    raise exception 'Fallo: el trigger no creó los perfiles de Ana y Beto correctamente';
+  end if;
+
+  update public.perfil set rol = 'admin' where id = v_a;
+  raise notice 'OK: el trigger creó perfiles de miembro y Ana fue promovida a admin';
+end;
+$$;
+
+do $$
+declare
+  v_a uuid;
+  v_b uuid;
+  v_serie integer;
+  v_modelo integer;
+begin
+  select id into v_a from auth.users where email = 'ana@prueba.local';
+  select id into v_b from auth.users where email = 'beto@prueba.local';
+  select id into v_serie from public.serie where codigo = 'VOO';
+  if v_serie is null then
+    raise exception 'Fallo: no existe la serie VOO sembrada';
+  end if;
+
+  insert into public.cartera_simulada (perfil_id, serie_id, nombre)
+  values (v_a, v_serie, 'Cartera de Ana'), (v_b, v_serie, 'Cartera de Beto');
+  insert into public.modelo (serie_id, version, algoritmo, activo)
+  values (v_serie, 'prueba-rls-v1', 'prueba', true)
+  returning id into v_modelo;
+  insert into public.prediccion (
+    modelo_id, serie_id, fecha_objetivo, momento, prob_alza, direccion,
+    confianza, rango_bajo_pct, rango_alto_pct
+  ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50);
+  insert into public.resultado (serie_id, fecha, variacion_pct, direccion_real)
+  values (v_serie, date '2026-12-15', 0.30, 'alza');
+  insert into public.ejecucion_pipeline (tarea, estado, registros)
+  values ('ingesta', 'ok', 1);
+  raise notice 'OK: se creó el escenario de datos para RLS';
+end;
+$$;
+
+do $$
+declare
+  v_a uuid;
+  v_b uuid;
+  v_serie integer;
+  v_carteras_b integer;
+  v_carteras_a integer;
+  v_predicciones integer;
+  v_vista integer;
+  v_pipeline integer;
+  v_fallo boolean;
+begin
+  select id into v_a from auth.users where email = 'ana@prueba.local';
+  select id into v_b from auth.users where email = 'beto@prueba.local';
+  select id into v_serie from public.serie where codigo = 'VOO';
+  perform set_config('request.jwt.claim.sub', v_b::text, true);
+  execute 'set local role authenticated';
+
+  select count(*) into v_carteras_b from public.cartera_simulada where perfil_id = (select auth.uid());
+  select count(*) into v_carteras_a from public.cartera_simulada where perfil_id = v_a;
+  if v_carteras_b <> 1 or v_carteras_a <> 0 then
+    raise exception 'Fallo: Beto no quedó aislado de las carteras de Ana';
+  end if;
+
+  v_fallo := false;
+  begin
+    insert into public.cartera_simulada (perfil_id, serie_id, nombre)
+    values (v_a, v_serie, 'Intento indebido');
+  exception when others then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: Beto pudo insertar una cartera para Ana';
+  end if;
+
+  v_fallo := false;
+  begin
+    update public.perfil set rol = 'admin' where id = v_b;
+  exception when others then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: Beto pudo actualizar su propio rol';
+  end if;
+
+  select count(*) into v_predicciones from public.prediccion;
+  select count(*) into v_vista from public.v_acierto;
+  if v_predicciones <> 1 or v_vista <> 1 then
+    raise exception 'Fallo: Beto no pudo leer la predicción o v_acierto';
+  end if;
+
+  v_fallo := false;
+  begin
+    insert into public.prediccion (modelo_id, serie_id, fecha_objetivo, momento, prob_alza)
+    values (1, v_serie, date '2026-12-16', 'premarket', 0.60);
+  exception when others then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: Beto pudo insertar una predicción';
+  end if;
+
+  select count(*) into v_pipeline from public.ejecucion_pipeline;
+  if v_pipeline <> 0 then
+    raise exception 'Fallo: Beto pudo ver ejecuciones del pipeline';
+  end if;
+  raise notice 'OK: Beto solo ve sus datos y las lecturas permitidas';
+end;
+$$;
+
+do $$
+declare
+  v_a uuid;
+  v_pipeline integer;
+begin
+  select id into v_a from auth.users where email = 'ana@prueba.local';
+  perform set_config('request.jwt.claim.sub', v_a::text, true);
+  execute 'set local role authenticated';
+  select count(*) into v_pipeline from public.ejecucion_pipeline;
+  if v_pipeline <> 1 then
+    raise exception 'Fallo: Ana admin no puede ver ejecuciones del pipeline';
+  end if;
+  raise notice 'OK: Ana admin ve las ejecuciones del pipeline';
+end;
+$$;
+
+do $$
+declare
+  v_fallo boolean := false;
+  v_total integer;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  begin
+    select count(*) into v_total from public.prediccion;
+    if v_total <> 0 then
+      raise exception 'Fallo: anon pudo leer predicciones';
+    end if;
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  raise notice 'OK: anon no puede leer predicciones';
+end;
+$$;
+
+do $$
+declare
+  v_serie integer;
+  v_modelo integer;
+  v_fallo boolean;
+  v_acerto boolean;
+  v_dentro boolean;
+begin
+  select id into v_serie from public.serie where codigo = 'VOO';
+  select id into v_modelo from public.modelo where version = 'prueba-rls-v1';
+
+  v_fallo := false;
+  begin
+    insert into public.prediccion (modelo_id, serie_id, fecha_objetivo, momento, prob_alza, direccion)
+    values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.60, 'alza');
+  exception when unique_violation then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: se permitieron predicciones duplicadas';
+  end if;
+
+  v_fallo := false;
+  begin
+    insert into public.prediccion (modelo_id, serie_id, fecha_objetivo, momento, prob_alza, direccion)
+    values (v_modelo, v_serie, date '2026-12-16', 'premarket', 0.60, 'sube');
+  exception when check_violation then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: direccion = sube pasó el CHECK';
+  end if;
+
+  select acerto, dentro_rango into v_acerto, v_dentro
+  from public.v_acierto
+  where serie_id = v_serie and fecha = date '2026-12-15' and momento = 'premarket';
+  if v_acerto is distinct from true or v_dentro is distinct from true then
+    raise exception 'Fallo: v_acierto calculó valores incorrectos';
+  end if;
+  raise notice 'OK: restricciones y v_acierto son correctos';
+  raise notice 'TODAS LAS PRUEBAS OK';
+end;
+$$;
