@@ -1,0 +1,89 @@
+---
+tags: [diseño, adr]
+estado: aprobado
+fecha: 2026-12-14
+---
+
+# Decisiones (ADR)
+
+> Volver a [[Inicio]] · Contexto: [[arquitectura]]
+>
+> ADR = *Architecture Decision Record*: una decisión técnica, por qué se tomó y qué se descartó.
+> Una decisión nueva se añade al final con el número siguiente; una que cambia no se borra: se marca
+> "Reemplazada por ADR-0xx".
+
+## ADR-001: Python 3.12 para el pipeline (pandas, scikit-learn, LightGBM, SHAP, transformers)
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Es el estándar para datos y ML; todas las librerías financieras están ahí.
+- **Descartado:** Node.js (ecosistema de ML pobre).
+
+## ADR-002: GitHub Actions como ejecutor programado
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Gratis, ya usamos GitHub, logs y reintentos incluidos, nada que mantener encendido.
+- **Descartado:** Railway/servidor propio (cuesta), Supabase Edge Functions (no corren Python/ML).
+
+## ADR-003: Supabase (Postgres + Auth + Storage)
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Plan gratis suficiente; login por invitación sin programarlo; RLS da seguridad sin backend propio.
+- **Descartado:** Firebase (NoSQL, peor para series de tiempo y consultas SQL).
+
+## ADR-004: Sin API backend propia en la V1: la app lee Supabase directo
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Menos piezas, menos costo. Toda la lógica pesada vive en el pipeline.
+- **Descartado:** FastAPI en un servidor (se añade si un día hace falta lógica en vivo).
+
+## ADR-005: React + Vite + TypeScript + Tailwind + shadcn/ui, gráficos con **Recharts**
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** PWA fácil con `vite-plugin-pwa`; shadcn/ui da componentes listos; exporta estático, ideal para Capacitor.
+- **Descartado:** Next.js (su servidor no aporta aquí y complica Capacitor).
+
+## ADR-006: PWA para iOS + Capacitor para Android
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Un solo código para las dos plataformas. iOS 16.4+ admite push en PWA instalada.
+- **Descartado:** App nativa iOS (requiere Mac y cuenta Apple de $99/año).
+
+## ADR-007: Web Push (VAPID) para PWA y **Firebase Cloud Messaging** para Android
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Ambos gratis; el pipeline envía con `pywebpush` y `firebase-admin`.
+- **Descartado:** OneSignal (otro proveedor más con datos de usuarios).
+
+## ADR-008: FinBERT local para sentimiento
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Modelo gratuito especializado en texto financiero; corre en CPU en Actions.
+- **Descartado:** LLM para todo (límites de cuota del plan gratis).
+
+## ADR-009: Gemini API, plan gratis, solo para redactar la explicación
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** La tarea es poca (2 llamadas al día) y el plan gratis alcanza. Hay alternativa sin IA.
+- **Descartado:** API de pago (presupuesto $0).
+
+## ADR-010: Monorepo (un solo repositorio con `pipeline/`, `app/`, `supabase/`, `docs/`)
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** Un proyecto, un tablero, un historial.
+- **Descartado:** Repos separados (más coordinación para una sola persona).
+
+## ADR-011: Predecir VOO + futuros ES; descartar el índice SPX
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** el cliente pidió "el S&P 500". El ES es lo que operan los traders y cotiza casi 24 h, así que la predicción
+  nocturna se puede simular operándola a las 16:30 ET. El esquema ya soporta varios activos (`serie.es_objetivo`).
+- **Descartado:** el índice SPX, porque su valor de apertura repite precios viejos de acciones que aún no negociaron.
+- **Riesgo:** no hay histórico gratis del ES a hora exacta; el backtest usa el SPY como aproximación (ver [[arquitectura]] §3).
+
+## ADR-012: Rango esperado con regresión cuantílica (LightGBM)
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** el cliente quiere saber también cuánto. Predecir los percentiles 10 y 90 da un rango honesto ("8 de cada 10 días")
+  y se valida midiendo la cobertura real, sin suponer que los retornos tienen forma de campana.
+- **Descartado:** un solo número de variación esperada (da falsa precisión); intervalos con desviación estándar (suponen una distribución normal,
+  y los retornos de mercado tienen colas más gruesas).

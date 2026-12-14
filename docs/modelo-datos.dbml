@@ -1,4 +1,4 @@
-// Apertura — modelo de datos v0.2 (2026-12-14)
+// Apertura — modelo de datos v0.3 (2026-12-14)
 // Ver docs/modelo-datos.md para las notas de diseño.
 
 Project apertura {
@@ -51,6 +51,14 @@ Table serie {
   tipo text [note: 'etf | futuro | indice | bono | divisa | materia_prima | macro']
   proveedor text [note: 'yfinance | fred | tesoro']
   region text
+  es_objetivo bool [default: false, note: 'true para VOO y ES=F']
+}
+
+Table precio_puntual {
+  serie_id int [ref: > serie.id]
+  capturado_en timestamptz [note: 'ej. ES a las 9:30 y 16:00 ET']
+  precio numeric [not null]
+  indexes { (serie_id, capturado_en) [pk] }
 }
 
 Table precio_diario {
@@ -95,6 +103,7 @@ Table evento_economico {
 
 Table modelo {
   id int [pk, increment]
+  serie_id int [ref: > serie.id, not null, note: 'activo objetivo']
   version text [not null, unique]
   algoritmo text
   entrenado_en timestamptz
@@ -102,6 +111,7 @@ Table modelo {
   datos_hasta date
   acierto_backtest real
   auc_backtest real
+  cobertura_rango real [note: 'ideal ~0.80']
   parametros jsonb
   activo bool [default: false]
 }
@@ -109,15 +119,19 @@ Table modelo {
 Table prediccion {
   id bigint [pk, increment]
   modelo_id int [ref: > modelo.id, not null]
+  serie_id int [ref: > serie.id, not null]
   fecha_objetivo date [not null]
   momento text [not null, note: 'nocturna | premarket']
   generada_en timestamptz [default: `now()`]
   prob_alza real [not null]
   direccion text [note: 'alza | baja | neutral']
   confianza text [note: 'baja | media | alta']
+  variacion_esperada_pct real [note: 'percentil 50']
+  rango_bajo_pct real [note: 'percentil 10']
+  rango_alto_pct real [note: 'percentil 90']
   factores jsonb
   explicacion text
-  indexes { (fecha_objetivo, momento, modelo_id) [unique] }
+  indexes { (serie_id, fecha_objetivo, momento, modelo_id) [unique] }
 }
 
 Table prediccion_noticia {
@@ -128,16 +142,20 @@ Table prediccion_noticia {
 }
 
 Table resultado {
-  fecha date [pk]
+  fecha date
+  serie_id int [ref: > serie.id]
   cierre_anterior numeric
   apertura numeric
   variacion_pct real
   direccion_real text [note: 'alza | baja']
+  dentro_rango bool [note: 'respecto a la premarket']
+  indexes { (serie_id, fecha) [pk] }
 }
 
 Table cartera_simulada {
   id bigint [pk, increment]
   perfil_id uuid [ref: > perfil.id, not null]
+  serie_id int [ref: > serie.id, not null]
   nombre text
   capital_inicial numeric [default: 10000]
   umbral_prob real [default: 0.55]

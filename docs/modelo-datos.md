@@ -1,6 +1,13 @@
+---
+tags: [diseño, datos]
+estado: para revisar
+fecha: 2026-12-14
+---
+
 # Modelo de datos — Apertura
 
-> Versión 0.1 · 2026-12-14. Fuente editable: [modelo-datos.dbml](modelo-datos.dbml) (extensión vscode-dbml).
+> Volver a [[Inicio]] · Sale de: [[requerimientos]] · Lo usa: [[arquitectura]]
+> Fuente editable: `modelo-datos.dbml` (extensión vscode-dbml en VS Code).
 > Base de datos: PostgreSQL en Supabase. `auth.users` la gestiona Supabase Auth.
 
 ## Diagrama entidad-relación
@@ -12,6 +19,11 @@ erDiagram
     FUENTE ||--o{ NOTICIA : "publica"
     SERIE ||--o{ PRECIO_DIARIO : "tiene"
     SERIE ||--o{ OBSERVACION : "tiene"
+    SERIE ||--o{ PRECIO_PUNTUAL : "captura"
+    SERIE ||--o{ MODELO : "es objetivo de"
+    SERIE ||--o{ PREDICCION : "es objetivo de"
+    SERIE ||--o{ RESULTADO : "es objetivo de"
+    SERIE ||--o{ CARTERA_SIMULADA : "se opera en"
     MODELO ||--o{ PREDICCION : "genera"
     PREDICCION ||--o{ PREDICCION_NOTICIA : "cita"
     NOTICIA ||--o{ PREDICCION_NOTICIA : "es citada"
@@ -61,6 +73,12 @@ erDiagram
         text tipo "etf | futuro | indice | bono | divisa | materia_prima | macro"
         text proveedor "yfinance | fred | tesoro"
         text region "EE.UU. | Asia | Europa | Global"
+        bool es_objetivo "true para VOO y ES=F"
+    }
+    PRECIO_PUNTUAL {
+        int serie_id PK, FK
+        timestamptz capturado_en PK "ej. 9:30 y 16:00 ET"
+        numeric precio
     }
     PRECIO_DIARIO {
         int serie_id PK, FK
@@ -98,6 +116,7 @@ erDiagram
     }
     MODELO {
         int id PK
+        int serie_id FK "activo objetivo"
         text version UK
         text algoritmo
         timestamptz entrenado_en
@@ -105,18 +124,23 @@ erDiagram
         date datos_hasta
         real acierto_backtest
         real auc_backtest
+        real cobertura_rango "ideal ~0.80"
         jsonb parametros
         bool activo
     }
     PREDICCION {
         bigint id PK
         int modelo_id FK
+        int serie_id FK "VOO | ES=F"
         date fecha_objetivo
         text momento "nocturna | premarket"
         timestamptz generada_en
         real prob_alza
         text direccion "alza | baja | neutral"
         text confianza "baja | media | alta"
+        real variacion_esperada_pct "percentil 50"
+        real rango_bajo_pct "percentil 10"
+        real rango_alto_pct "percentil 90"
         jsonb factores "top factores con su peso"
         text explicacion
     }
@@ -127,14 +151,17 @@ erDiagram
     }
     RESULTADO {
         date fecha PK
+        int serie_id PK, FK
         numeric cierre_anterior
         numeric apertura
         real variacion_pct
         text direccion_real "alza | baja"
+        bool dentro_rango "de la premarket"
     }
     CARTERA_SIMULADA {
         bigint id PK
         uuid perfil_id FK
+        int serie_id FK "VOO | ES=F"
         text nombre
         numeric capital_inicial
         real umbral_prob "ej. 0.55"
@@ -146,8 +173,8 @@ erDiagram
         bigint prediccion_id FK
         date fecha
         text accion "compra | sin_operar"
-        numeric precio_entrada "cierre anterior"
-        numeric precio_salida "apertura"
+        numeric precio_entrada "VOO: cierre 16:00 · ES: 16:30 ET"
+        numeric precio_salida "apertura 9:30 ET"
         numeric cantidad
         numeric comision
         numeric ganancia
@@ -167,12 +194,14 @@ erDiagram
 
 - **`SERIE` + `PRECIO_DIARIO` / `OBSERVACION`:** en vez de una tabla por mercado, una sola tabla de series.
   Añadir un mercado nuevo (por ejemplo el KOSPI) es insertar una fila, no cambiar el esquema.
-- **`PREDICCION` única por `(fecha_objetivo, momento, modelo_id)`:** evita duplicados si un job se reintenta.
-- **`PREDICCION` ↔ `RESULTADO` por fecha:** el resultado se conoce después, por eso no hay FK obligatoria;
-  se cruzan por `fecha_objetivo = fecha` en una vista `v_acierto`.
-- **Paper trading:** compra simulada al **cierre** si la predicción **nocturna** supera `umbral_prob`,
-  venta en la **apertura** siguiente. La premarket no se usa para operar porque llega cuando el mercado
-  regular está cerrado.
+- **Activos objetivo = filas de `SERIE` con `es_objetivo`** (VOO y ES=F): añadir un tercer activo no cambia el esquema.
+- **`PREDICCION` única por `(serie_id, fecha_objetivo, momento, modelo_id)`:** evita duplicados si un job se reintenta.
+- **`PREDICCION` ↔ `RESULTADO` por `(serie_id, fecha)`:** el resultado se conoce después, por eso no hay FK obligatoria;
+  se cruzan en una vista `v_acierto`.
+- **`PRECIO_PUNTUAL`:** capturas a hora exacta (ES a las 9:30 y 16:00 ET), porque `PRECIO_DIARIO` del ES usa la sesión de 18:00 a 17:00.
+- **Paper trading:** si la predicción **nocturna** supera `umbral_prob`, compra simulada (VOO al cierre de 16:00 ET;
+  ES a las 16:30 ET) y venta a las 9:30 ET. La premarket no se usa para operar el VOO porque llega con el mercado
+  regular cerrado.
 - **Seguridad (RLS, *Row Level Security*: reglas de Postgres que filtran filas según quién consulta):**
   cada miembro solo ve sus suscripciones y carteras; predicciones, noticias y resultados son de lectura
   para todos los miembros; solo el *pipeline* (con la clave de servicio) escribe.

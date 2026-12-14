@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="44.0" fill="#1e1e1e" font-size="22.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura</tspan></text>
+  <ellipse cx="351.0" cy="34.0" rx="14.0" ry="14.0" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="345.0" y="38.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="345.0" dy="0">N</tspan></text>
+  <text x="20.0" y="77.0" fill="#1e1e1e" font-size="19.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Calendario económico</tspan></text>
+  <text x="20.0" y="96.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Eventos que pueden mover la apertura</tspan></text>
+  <rect x="20.0" y="108.0" width="170.0" height="34.0" rx="6.8" ry="6.8" fill="#e9f7ef" stroke="#2f9e44" stroke-width="1.0"/>
+  <text x="105.0" y="130.0" fill="#2f9e44" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="105.0" dy="0">Hoy</tspan></text>
+  <rect x="194.0" y="108.0" width="170.0" height="34.0" rx="6.8" ry="6.8" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="279.0" y="130.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="279.0" dy="0">Semana</tspan></text>
+  <text x="20.0" y="179.0" fill="#1e1e1e" font-size="14.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Lunes, 14 de diciembre · ET</tspan></text>
+  <rect x="20.0" y="195.0" width="350.0" height="80.0" rx="12" ry="12" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="217.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">08:30 ET</tspan></text>
+  <text x="106.0" y="217.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">Ventas minoristas</tspan></text>
+  <text x="106.0" y="237.0" fill="#e03131" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">●●●</tspan></text>
+  <text x="31.0" y="258.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Previsto  0,3 %     Real  0,4 %     Anterior  0,2 %</tspan></text>
+  <rect x="20.0" y="286.0" width="350.0" height="80.0" rx="12" ry="12" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="308.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">10:00 ET</tspan></text>
+  <text x="106.0" y="308.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">Confianza NAHB</tspan></text>
+  <text x="106.0" y="328.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">●○○</tspan></text>
+  <text x="31.0" y="349.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Previsto  47     Real  —     Anterior  46</tspan></text>
+  <rect x="20.0" y="377.0" width="350.0" height="80.0" rx="12" ry="12" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="399.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">13:00 ET</tspan></text>
+  <text x="106.0" y="399.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">Subasta Tesoro 10 años</tspan></text>
+  <text x="106.0" y="419.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">●●○</tspan></text>
+  <text x="31.0" y="440.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Previsto  —     Real  —     Anterior  4,16 %</tspan></text>
+  <rect x="20.0" y="468.0" width="350.0" height="80.0" rx="12" ry="12" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="490.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">14:00 ET</tspan></text>
+  <text x="106.0" y="490.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">Discurso Fed: Williams</tspan></text>
+  <text x="106.0" y="510.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">●●○</tspan></text>
+  <text x="31.0" y="531.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Previsto  —     Real  —     Anterior  —</tspan></text>
+  <rect x="20.0" y="559.0" width="350.0" height="80.0" rx="12" ry="12" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="581.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">16:45 ET</tspan></text>
+  <text x="106.0" y="581.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">Predicción nocturna</tspan></text>
+  <text x="106.0" y="601.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="106.0" dy="0">●○○</tspan></text>
+  <text x="31.0" y="622.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Previsto  —     Real  —     Anterior  —</tspan></text>
+  <polyline points="14.0,772.0 376.0,772.0" fill="none" stroke="#868e96" stroke-width="1.0"/>
+  <text x="55.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="55.0" dy="0">Hoy</tspan></text>
+  <text x="126.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="126.0" dy="0">Explicación</tspan></text>
+  <text x="197.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="197.0" dy="0">Historial</tspan></text>
+  <rect x="243.0" y="779.0" width="50.0" height="4.0" rx="0.8" ry="0.8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="1.0"/>
+  <text x="268.0" y="801.0" fill="#1e1e1e" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="268.0" dy="0">Calendario</tspan></text>
+  <text x="339.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="339.0" dy="0">Simulación</tspan></text>
+</svg>

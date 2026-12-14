@@ -1,11 +1,18 @@
-# Requerimientos — Apertura (modelo predictivo del VOO)
+---
+tags: [diseño, requerimientos]
+estado: aprobado
+fecha: 2026-12-14
+---
 
-> Versión 0.1 · 2026-12-14 · Estado: borrador para revisar
+# Requerimientos — Apertura (predicción de apertura: VOO y futuros del S&P 500)
+
+> Volver a [[Inicio]] · Sigue: [[modelo-datos]] → [[arquitectura]] → [[wireframes]]
 
 ## 1. Problema
 
 Cada día de mercado queremos saber, **antes de la apertura de Wall Street (9:30 a. m. hora de Nueva York)**,
-si el ETF **VOO** (Vanguard S&P 500) probablemente abrirá **al alza o a la baja** respecto al cierre anterior.
+cómo abrirán dos activos ligados al S&P 500: el ETF **VOO** (Vanguard S&P 500) y los **futuros ES** (futuros del S&P 500):
+**al alza o a la baja** respecto al cierre anterior, y **en qué rango de %**.
 Hoy eso exige leer a mano noticias financieras y políticas de EE. UU., mirar los mercados de Asia y Europa,
 los futuros del S&P 500, los bonos del Tesoro y el calendario de datos económicos. Apertura lo automatiza,
 da una probabilidad, explica el porqué y lleva la cuenta honesta de cuánto acierta.
@@ -42,9 +49,18 @@ No hay registro público: solo se entra por invitación.
 - **Dos predicciones por día de mercado:**
   1. **Nocturna** (~16:30 ET, tras el cierre): con los datos del día. Es la que usa el *paper trading*.
   2. **Premarket** (~8:45 ET): actualiza con Asia, Europa, futuros nocturnos y datos de las 8:30 ET.
-- Salida: **probabilidad de alza** (0–100 %), dirección (alza / baja / **neutral** si la probabilidad está
-  entre 45 % y 55 %) y nivel de confianza.
-- Se registra el **resultado real** (apertura vs. cierre anterior) cada día a las ~9:35 ET.
+- **Dos activos objetivo**, cada uno con su predicción:
+
+  | Activo | Qué se predice |
+  |---|---|
+  | **VOO** | Apertura 9:30 ET vs. cierre 16:00 ET del día anterior. |
+  | **Futuros ES** | Precio del ES a las 9:30 ET vs. su precio a las 16:00 ET del día anterior (el ES cotiza casi 24 h, por eso se fija la hora). |
+
+- Salida por activo:
+  - **probabilidad de alza** (0–100 %), dirección (alza / baja / **neutral** si la probabilidad está entre 45 % y 55 %) y confianza;
+  - **rango esperado** de la variación de apertura (ej. "+0,1 % a +0,5 %"): el rango donde debería caer la apertura **8 de cada 10 días**,
+    y su valor central.
+- Se registra el **resultado real** de cada activo cada día a las ~9:35 ET, y si cayó dentro del rango.
 
 ### 3.3 Funciones de la app (Android + PWA en iOS)
 
@@ -53,7 +69,8 @@ No hay registro público: solo se entra por invitación.
 3. **Historial y % de acierto:** predicciones pasadas, acierto diario, acierto acumulado (7 d, 30 d, total)
    y comparación con las líneas base.
 4. **Calendario económico:** eventos del día y la semana con su importancia.
-5. **Paper trading (simulación):** cartera ficticia por usuario; curva de ganancias vs. "comprar y mantener".
+5. **Paper trading (simulación):** cartera ficticia por usuario y activo; curva de ganancias vs. "comprar y mantener".
+   VOO: compra al cierre (16:00 ET) y venta en la apertura. ES: entrada a las 16:30 ET (el ES sigue cotizando) y salida a las 9:30 ET.
 6. **Notificaciones push:** predicción premarket, resultado de la apertura y alerta si se cae el sistema (admin).
 
 ### 3.4 Funciones añadidas para que el proyecto sea sostenible
@@ -73,7 +90,10 @@ No hay registro público: solo se entra por invitación.
 ## 4. Fuera de alcance (V1)
 
 - Operar con dinero real o conectar con un broker.
-- Otros activos distintos del VOO, predicción intradía o del cierre.
+- Otros activos distintos del VOO y los futuros ES; el **índice SPX** se descarta porque su valor de apertura es poco fiable
+  (a las 9:30 muchas de sus acciones aún no han negociado).
+- Predicción intradía o del cierre.
+- Canales distintos de la app (Telegram, correo, WhatsApp).
 - App nativa para iOS en App Store (iOS usa la PWA).
 - Pagos, suscripciones, registro público.
 - Fuentes de datos de pago.
@@ -86,10 +106,11 @@ No hay registro público: solo se entra por invitación.
 - [ ] La PWA se instala en un iPhone (iOS 16.4 o superior) y recibe push.
 - [ ] El APK de Android se instala y recibe push.
 - [ ] Al menos 3 usuarios invitados entran y ven su cartera simulada.
-- [ ] Cada predicción muestra explicación y queda registrada con su resultado real.
+- [ ] Cada predicción (VOO y ES) muestra explicación y rango, y queda registrada con su resultado real.
 - [ ] Costo mensual de infraestructura: **$0**.
 
-Meta de calidad (se mide, pero no bloquea la V1): acierto > 55 % en el backtest y ganarle a la línea base de futuros.
+Meta de calidad (se mide, pero no bloquea la V1): acierto > 55 % en el backtest, ganarle a la línea base de futuros
+y que el valor real caiga dentro del rango ~80 % de los días (si cae mucho menos o mucho más, el rango está mal calibrado).
 
 ## 6. Líneas base
 
@@ -108,6 +129,10 @@ Meta de calidad (se mide, pero no bloquea la V1): acierto > 55 % en el backtest 
 | Hora de las notificaciones | Ver tabla abajo. |
 | Gemini API (plan gratis) para la explicación | **Aceptado.** Solo se envían noticias públicas y cifras de mercado. |
 | Repositorio de GitHub | **Privado.** |
+| Cliente | Su hermano: uso privado, sin cobro. Los planes gratuitos (incluido Vercel Hobby, no comercial) sirven. |
+| "S&P 500" del cliente | Se predicen **VOO + futuros ES**; el índice SPX queda fuera (ver §4). |
+| Magnitud | **Dirección + rango %** (rango del 80 %). |
+| Canal | **Solo la app** (push). |
 
 ### Notificaciones
 

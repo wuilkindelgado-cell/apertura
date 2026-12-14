@@ -7,5 +7,7 @@
 - Modelo: las features solo pueden usar datos disponibles ANTES de la hora de la predicción (evitar *look-ahead*).
   Todo cambio del modelo se valida con el backtest *walk-forward* y se compara con las líneas base.
 - Secretos solo en `.env` (ignorado) y GitHub Secrets. Presupuesto de infraestructura: $0.
-- Decisiones nuevas de arquitectura → añadir fila a la tabla ADR de `docs/arquitectura.md`.
+- `docs/` es una bóveda de Obsidian: notas con propiedades YAML (tags, estado, fecha) y enlaces `[[nota]]`; índice en `docs/Inicio.md`; términos nuevos a `docs/glosario.md`.
+- Decisiones nuevas de arquitectura → nuevo ADR al final de `docs/decisiones.md`.
+- Trabajo voluminoso (archivos largos, boilerplate) se delega a Codex CLI y Claude revisa el diff antes del commit.
 - Lo pendiente → issue de GitHub (mientras no exista el repo: `docs/pendientes.md`).
