@@ -35,6 +35,7 @@ from apertura.modelo.backtest import (
     columnas_features,
     filas_entrenables,
 )
+from apertura.simulacion import ejecutar_simulacion
 
 REGISTRO = logging.getLogger(__name__)
 ZONA_ET = ZoneInfo("America/New_York")
@@ -359,6 +360,8 @@ def crear_parser() -> argparse.ArgumentParser:
         comando.add_argument("--forzar", action="store_true")
     resultado_parser = sub.add_parser("resultado")
     resultado_parser.add_argument("--fecha", required=True, type=_fecha_argumento)
+    simulacion_parser = sub.add_parser("simular")
+    simulacion_parser.add_argument("--fecha", required=True, type=_fecha_argumento)
     predecir_parser = sub.add_parser("predecir")
     predecir_parser.add_argument("--momento", required=True, choices=["nocturna", "premarket"])
     predecir_parser.add_argument("--fecha", required=True, type=_fecha_argumento)
@@ -398,9 +401,12 @@ def main(argv: list[str] | None = None) -> int:
             elif argumentos.comando == "noche":
                 if es_dia_de_mercado(hoy):
                     recalcular_resultados(conn, hoy)
+                    ejecutar_simulacion(conn, hoy)
                 predecir_todas(conn, "nocturna", siguiente_dia_de_mercado(hoy), forzar=argumentos.forzar)
             elif argumentos.comando == "resultado":
                 recalcular_resultados(conn, argumentos.fecha)
+            elif argumentos.comando == "simular":
+                ejecutar_simulacion(conn, argumentos.fecha)
             else:
                 predecir_todas(conn, argumentos.momento, argumentos.fecha, forzar=argumentos.forzar)
     except Exception as error:

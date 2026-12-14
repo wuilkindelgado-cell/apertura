@@ -14,7 +14,7 @@ fecha: 2026-12-14
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
 | `manana.yml` | 08:45 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
-| `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → guarda la **predicción nocturna** del siguiente día de mercado. |
+| `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
 
 En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:45 en invierno de EE. UU. y a las 07:45 en verano.
 
@@ -41,6 +41,7 @@ uv run python -m apertura.produccion manana --forzar      # premarket de hoy
 uv run python -m apertura.produccion noche --forzar       # resultado de hoy + nocturna de mañana
 uv run python -m apertura.produccion predecir --momento premarket --fecha 2026-12-15
 uv run python -m apertura.produccion resultado --fecha 2026-12-14
+uv run python -m apertura.produccion simular --fecha 2026-12-14
 ```
 
 ## Si algo falla
@@ -58,6 +59,18 @@ uv run python -m apertura.produccion resultado --fecha 2026-12-14
 - Si faltan los datos del día (la barra de ES de las 08:00 ET o el cierre de VOO del último día de mercado), la predicción
   **falla a propósito** en vez de usar un dato viejo.
 - Los futuros ES se evalúan con el SPY como sustituto, igual que en el backtest (el SPY sigue al S&P 500 y tiene apertura a las 09:30).
+
+## Paper trading
+
+En la noche de cada día de mercado, después de recalcular el resultado, se registra la operación cuya fecha objetivo
+es ese día. Si la predicción nocturna tiene `prob_alza > umbral_prob` de la cartera, se compra al cierre del día de
+mercado anterior y se vende en la apertura; si no, queda como `sin_operar`. VOO usa sus precios diarios y ES usa SPY
+como proxy. El capital se reinvierte: `cantidad = (capital inicial + ganancias anteriores) / precio de entrada` y
+`ganancia = cantidad × (precio de salida + dividendo − precio de entrada) − comisión`; por ahora la comisión es cero.
+
+Según [[decisiones#ADR-017: La app usa las líneas base mientras el modelo no las supere|ADR-017]], la nocturna actual
+es una señal honesta de «sin señal» con probabilidad histórica cercana a 0,57. Como 0,57 supera el umbral 0,55, esta
+regla equivale hoy a «siempre alza» y compra todas las noches.
 
 ## Rango premarket: mismas filas que el backtest
 
