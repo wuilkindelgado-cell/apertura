@@ -15,7 +15,7 @@ Fase 0 — Diseño. Todavía no hay código.
 - [Requerimientos](docs/requerimientos.md)
 - [Modelo de datos](docs/modelo-datos.md) · [DBML](docs/modelo-datos.dbml)
 - [Arquitectura y decisiones](docs/arquitectura.md)
-- [Pendientes](docs/pendientes.md)
+- Tareas: issues y tablero "Apertura" en GitHub Projects
 
 ## Stack
 
