@@ -8,7 +8,9 @@
     ],
     "module": "esnext",
     "types": [
-      "vite/client"
+      "vite/client",
+      "vite-plugin-pwa/react",
+      "vitest/globals"
     ],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,

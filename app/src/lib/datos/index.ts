@@ -1,0 +1,490 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+
+export type Activo = "VOO" | "ES=F"
+export type Momento = "nocturna" | "premarket"
+
+/** Tipos normalizados de las tablas prediccion, resultado, v_acierto y relacionadas. */
+export interface Prediccion {
+  id: number
+  activo: Activo
+  fecha: string
+  momento: Momento
+  probAlza: number
+  direccion: "alza" | "baja" | "neutral"
+  confianza: "baja" | "media" | "alta"
+  variacionEsperadaPct: number
+  rangoBajoPct: number
+  rangoAltoPct: number
+  explicacion: string
+}
+
+export interface HoyDatos {
+  activo: Activo
+  premarket: Prediccion
+  nocturna: Prediccion
+  metodo: string
+  aciertoHistorico: number
+  mercados: Array<{ nombre: string; valor: string; variacion: number }>
+}
+
+export interface ExplicacionDatos {
+  texto: string
+  factores: Array<{ nombre: string; peso: number }>
+  noticias: Array<{ titulo: string; fuente: string; url: string }>
+}
+
+export interface HistorialDatos {
+  metricas: Array<{ etiqueta: string; acierto: number; rango: number }>
+  lineasBase: Array<{ nombre: string; acierto: number }>
+  dias: Array<{
+    fecha: string
+    direccion: string
+    resultado: string
+    acerto: boolean
+    dentroRango: boolean
+  }>
+}
+
+export interface EventoEconomico {
+  id: number
+  fechaHora: string
+  nombre: string
+  tipo: string
+  importancia: number
+  previsto?: string
+  real?: string
+}
+
+export interface SimulacionDatos {
+  capitalInicial: number
+  valorActual: number
+  evolucion: Array<{ fecha: string; cartera: number; mantener: number }>
+  operaciones: Array<{ fecha: string; accion: string; ganancia: number }>
+}
+
+export interface AjustesDatos {
+  rol: "admin" | "miembro"
+  avisos: { premarket: boolean; resultado: boolean; nocturna: boolean }
+}
+
+export interface EstadoPipeline {
+  tareas: Array<{
+    tarea: string
+    estado: "ok" | "error"
+    inicio: string
+    registros: number
+    error?: string
+  }>
+  modeloActivo?: {
+    version: string
+    algoritmo: string
+    aciertoBacktest: number
+    coberturaRango: number
+  }
+}
+
+export interface FuenteDatos {
+  hoy(activo: Activo): Promise<HoyDatos>
+  explicacion(prediccionId: number): Promise<ExplicacionDatos>
+  historial(activo: Activo): Promise<HistorialDatos>
+  calendario(rango: "hoy" | "semana"): Promise<EventoEconomico[]>
+  simulacion(activo: Activo): Promise<SimulacionDatos>
+  ajustes(): Promise<AjustesDatos>
+  estadoPipeline(): Promise<EstadoPipeline>
+  guardarAjustes?(avisos: AjustesDatos["avisos"]): Promise<void>
+}
+
+const fecha = "2026-12-14"
+const premarket = (activo: Activo): Prediccion => ({
+  id: activo === "VOO" ? 101 : 102,
+  activo,
+  fecha,
+  momento: "premarket",
+  probAlza: activo === "VOO" ? 0.62 : 0.64,
+  direccion: "alza",
+  confianza: "media",
+  variacionEsperadaPct: activo === "VOO" ? 0.3 : 0.28,
+  rangoBajoPct: 0.1,
+  rangoAltoPct: activo === "VOO" ? 0.5 : 0.48,
+  explicacion:
+    "Los futuros ES suben durante la noche, mientras Europa acompaña el movimiento. Los rendimientos a 10 años suben levemente y moderan la señal.",
+})
+const nocturna = (activo: Activo): Prediccion => ({
+  id: activo === "VOO" ? 91 : 92,
+  activo,
+  fecha,
+  momento: "nocturna",
+  probAlza: 0.56,
+  direccion: "neutral",
+  confianza: "baja",
+  variacionEsperadaPct: 0,
+  rangoBajoPct: -0.7,
+  rangoAltoPct: 0.7,
+  explicacion:
+    "No hay señal operable al cierre: históricamente la probabilidad de alza nocturna es cercana a 56 %.",
+})
+
+export const datosEjemplo: FuenteDatos = {
+  async hoy(activo) {
+    return {
+      activo,
+      premarket: premarket(activo),
+      nocturna: nocturna(activo),
+      metodo: "Señal: futuros ES (variación nocturna)",
+      aciertoHistorico: 0.85,
+      mercados: [
+        { nombre: "Futuros ES", valor: "6,120.25", variacion: 0.31 },
+        { nombre: "Euro Stoxx 50", valor: "5,154", variacion: 0.22 },
+        { nombre: "Nikkei 225", valor: "39,214", variacion: 0.71 },
+        { nombre: "DAX", valor: "20,508", variacion: 0.18 },
+        { nombre: "Rend. Tesoro 10a", valor: "4.18 %", variacion: -0.02 },
+      ],
+    }
+  },
+  async explicacion() {
+    return {
+      texto:
+        "La señal premarket se basa en la variación nocturna de los futuros ES. Asia y Europa acompañan el movimiento. El alza de los rendimientos del Tesoro limita la confianza, por lo que el rango sigue siendo moderado.",
+      factores: [
+        { nombre: "Futuros ES nocturnos", peso: 0.31 },
+        { nombre: "Mercados europeos", peso: 0.16 },
+        { nombre: "Nikkei 225", peso: 0.12 },
+        { nombre: "Rendimiento Tesoro 10a", peso: -0.09 },
+        { nombre: "VIX", peso: 0.05 },
+      ],
+      noticias: [
+        {
+          titulo: "Los futuros avanzan antes de la apertura de Nueva York",
+          fuente: "Resumen de mercados",
+          url: "#mercados",
+        },
+        {
+          titulo: "El mercado espera los próximos datos de inflación",
+          fuente: "Calendario económico",
+          url: "#calendario",
+        },
+      ],
+    }
+  },
+  async historial() {
+    return {
+      metricas: [
+        { etiqueta: "7 días", acierto: 0.86, rango: 0.86 },
+        { etiqueta: "30 días", acierto: 0.8, rango: 0.83 },
+        { etiqueta: "Total", acierto: 0.825, rango: 0.868 },
+      ],
+      lineasBase: [
+        { nombre: "Señal de futuros ES", acierto: 0.85 },
+        { nombre: "Siempre alza", acierto: 0.56 },
+        { nombre: "Ayer", acierto: 0.55 },
+      ],
+      dias: [
+        {
+          fecha: "2026-12-11",
+          direccion: "Alza",
+          resultado: "+0,34 %",
+          acerto: true,
+          dentroRango: true,
+        },
+        {
+          fecha: "2026-12-10",
+          direccion: "Baja",
+          resultado: "−0,12 %",
+          acerto: true,
+          dentroRango: true,
+        },
+        {
+          fecha: "2026-12-09",
+          direccion: "Alza",
+          resultado: "−0,08 %",
+          acerto: false,
+          dentroRango: true,
+        },
+        {
+          fecha: "2026-12-08",
+          direccion: "Neutral",
+          resultado: "+0,05 %",
+          acerto: false,
+          dentroRango: true,
+        },
+      ],
+    }
+  },
+  async calendario(rango) {
+    const eventos: EventoEconomico[] = [
+      {
+        id: 1,
+        fechaHora: "2026-12-14T13:30:00Z",
+        nombre: "Índice de precios al consumidor (CPI)",
+        tipo: "cpi",
+        importancia: 3,
+        previsto: "0,3 %",
+      },
+      {
+        id: 2,
+        fechaHora: "2026-12-14T18:00:00Z",
+        nombre: "Subasta del Tesoro a 10 años",
+        tipo: "subasta",
+        importancia: 2,
+      },
+      {
+        id: 3,
+        fechaHora: "2026-12-16T19:00:00Z",
+        nombre: "Decisión FOMC",
+        tipo: "fomc",
+        importancia: 3,
+      },
+      {
+        id: 4,
+        fechaHora: "2026-12-18T13:30:00Z",
+        nombre: "Solicitudes de desempleo",
+        tipo: "empleo",
+        importancia: 2,
+      },
+    ]
+    return rango === "hoy" ? eventos.slice(0, 2) : eventos
+  },
+  async simulacion() {
+    return {
+      capitalInicial: 10000,
+      valorActual: 10284,
+      evolucion: [
+        { fecha: "02 dic", cartera: 10000, mantener: 10000 },
+        { fecha: "04 dic", cartera: 10090, mantener: 10042 },
+        { fecha: "08 dic", cartera: 10150, mantener: 10095 },
+        { fecha: "10 dic", cartera: 10130, mantener: 10072 },
+        { fecha: "12 dic", cartera: 10284, mantener: 10165 },
+      ],
+      operaciones: [
+        { fecha: "12 dic", accion: "Compra y venta VOO", ganancia: 64 },
+        { fecha: "11 dic", accion: "Sin operar", ganancia: 0 },
+        { fecha: "10 dic", accion: "Compra y venta VOO", ganancia: -20 },
+      ],
+    }
+  },
+  async ajustes() {
+    return { rol: "admin", avisos: { premarket: true, resultado: true, nocturna: false } }
+  },
+  async estadoPipeline() {
+    return {
+      tareas: [
+        { tarea: "Ingesta", estado: "ok", inicio: "2026-12-14T13:42:00Z", registros: 84 },
+        { tarea: "Premarket", estado: "ok", inicio: "2026-12-14T13:50:00Z", registros: 2 },
+        { tarea: "Resultado", estado: "ok", inicio: "2026-12-11T14:40:00Z", registros: 2 },
+        {
+          tarea: "Entrenamiento",
+          estado: "error",
+          inicio: "2026-12-13T23:00:00Z",
+          registros: 0,
+          error: "Datos insuficientes",
+        },
+      ],
+      modeloActivo: {
+        version: "v1.4",
+        algoritmo: "LightGBM calibrado",
+        aciertoBacktest: 0.569,
+        coberturaRango: 0.868,
+      },
+    }
+  },
+}
+
+type Fila = Record<string, unknown>
+const numero = (value: unknown) => Number(value ?? 0)
+const activoDe = (serie: unknown): Activo => (serie === "ES=F" ? "ES=F" : "VOO")
+
+function aPrediccion(fila: Fila): Prediccion {
+  const serie = fila.serie as Fila | null
+  return {
+    id: numero(fila.id),
+    activo: activoDe(serie?.codigo),
+    fecha: String(fila.fecha_objetivo),
+    momento: fila.momento === "nocturna" ? "nocturna" : "premarket",
+    probAlza: numero(fila.prob_alza),
+    direccion: fila.direccion === "baja" || fila.direccion === "neutral" ? fila.direccion : "alza",
+    confianza: fila.confianza === "alta" || fila.confianza === "baja" ? fila.confianza : "media",
+    variacionEsperadaPct: numero(fila.variacion_esperada_pct),
+    rangoBajoPct: numero(fila.rango_bajo_pct),
+    rangoAltoPct: numero(fila.rango_alto_pct),
+    explicacion: String(fila.explicacion ?? "Sin explicación disponible."),
+  }
+}
+
+/** Adaptador de lectura de las tablas y vista publicadas por las migraciones de Supabase. */
+export function datosSupabase(url: string, key: string): FuenteDatos {
+  const supabase: SupabaseClient = createClient(url, key)
+  const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
+    const { data, error } = await supabase
+      .from("prediccion")
+      .select("*, serie:serie_id(codigo)")
+      .eq("momento", momento)
+      .eq("serie.codigo", activo)
+      .order("fecha_objetivo", { ascending: false })
+      .limit(1)
+      .single()
+    if (error) throw error
+    return aPrediccion(data as unknown as Fila)
+  }
+  return {
+    async hoy(activo) {
+      const [pre, noche] = await Promise.all([
+        obtenerPrediccion(activo, "premarket"),
+        obtenerPrediccion(activo, "nocturna"),
+      ])
+      return {
+        activo,
+        premarket: pre,
+        nocturna: noche,
+        metodo: "Señal: futuros ES (variación nocturna)",
+        aciertoHistorico: 0.85,
+        mercados: [],
+      }
+    },
+    async explicacion(prediccionId) {
+      const { data, error } = await supabase
+        .from("prediccion")
+        .select("explicacion, factores, prediccion_noticia(noticia(titulo, url, fuente(nombre)))")
+        .eq("id", prediccionId)
+        .single()
+      if (error) throw error
+      const fila = data as unknown as Fila
+      const factores = Array.isArray(fila.factores) ? (fila.factores as Array<Fila>) : []
+      return {
+        texto: String(fila.explicacion ?? "Sin explicación disponible."),
+        factores: factores.map((f) => ({ nombre: String(f.nombre), peso: numero(f.peso) })),
+        noticias: [],
+      }
+    },
+    async historial(activo) {
+      const { data, error } = await supabase
+        .from("v_acierto")
+        .select("*, serie:serie_id(codigo)")
+        .eq("serie.codigo", activo)
+        .eq("momento", "premarket")
+        .order("fecha", { ascending: false })
+        .limit(30)
+      if (error) throw error
+      const dias = ((data ?? []) as unknown as Fila[]).map((f) => ({
+        fecha: String(f.fecha),
+        direccion: String(f.direccion),
+        resultado: `${numero(f.variacion_pct).toFixed(2)} %`,
+        acerto: Boolean(f.acerto),
+        dentroRango: Boolean(f.dentro_rango),
+      }))
+      const acierto = dias.length ? dias.filter((d) => d.acerto).length / dias.length : 0
+      const rango = dias.length ? dias.filter((d) => d.dentroRango).length / dias.length : 0
+      return {
+        metricas: [
+          { etiqueta: "7 días", acierto, rango },
+          { etiqueta: "30 días", acierto, rango },
+          { etiqueta: "Total", acierto, rango },
+        ],
+        lineasBase: [
+          { nombre: "Señal de futuros ES", acierto: 0.85 },
+          { nombre: "Siempre alza", acierto: 0.56 },
+        ],
+        dias,
+      }
+    },
+    async calendario(rango) {
+      const limite = rango === "hoy" ? 2 : 10
+      const { data, error } = await supabase
+        .from("evento_economico")
+        .select("*")
+        .gte("fecha_hora", new Date().toISOString())
+        .order("fecha_hora")
+        .limit(limite)
+      if (error) throw error
+      return ((data ?? []) as unknown as Fila[]).map((f) => ({
+        id: numero(f.id),
+        fechaHora: String(f.fecha_hora),
+        nombre: String(f.nombre),
+        tipo: String(f.tipo),
+        importancia: numero(f.importancia),
+        previsto: f.previsto ? String(f.previsto) : undefined,
+        real: f.real ? String(f.real) : undefined,
+      }))
+    },
+    async simulacion(activo) {
+      const { data: cartera, error } = await supabase
+        .from("cartera_simulada")
+        .select("id, capital_inicial, operacion_simulada(fecha, accion, ganancia)")
+        .eq("serie.codigo", activo)
+        .limit(1)
+        .single()
+      if (error) throw error
+      const fila = cartera as unknown as Fila
+      const capital = numero(fila.capital_inicial)
+      const operaciones = (
+        Array.isArray(fila.operacion_simulada) ? fila.operacion_simulada : []
+      ) as Fila[]
+      return {
+        capitalInicial: capital,
+        valorActual: capital + operaciones.reduce((total, op) => total + numero(op.ganancia), 0),
+        evolucion: [],
+        operaciones: operaciones.map((op) => ({
+          fecha: String(op.fecha),
+          accion: String(op.accion),
+          ganancia: numero(op.ganancia),
+        })),
+      }
+    },
+    async ajustes() {
+      const { data, error } = await supabase
+        .from("perfil")
+        .select("rol, aviso_premarket, aviso_resultado, aviso_nocturna")
+        .single()
+      if (error) throw error
+      const fila = data as unknown as Fila
+      return {
+        rol: fila.rol === "admin" ? "admin" : "miembro",
+        avisos: {
+          premarket: Boolean(fila.aviso_premarket),
+          resultado: Boolean(fila.aviso_resultado),
+          nocturna: Boolean(fila.aviso_nocturna),
+        },
+      }
+    },
+    async estadoPipeline() {
+      const { data, error } = await supabase
+        .from("ejecucion_pipeline")
+        .select("*")
+        .order("inicio", { ascending: false })
+        .limit(10)
+      if (error) throw error
+      return {
+        tareas: ((data ?? []) as unknown as Fila[]).map((f) => ({
+          tarea: String(f.tarea),
+          estado: f.estado === "error" ? "error" : "ok",
+          inicio: String(f.inicio),
+          registros: numero(f.registros),
+          error: f.error ? String(f.error) : undefined,
+        })),
+      }
+    },
+    async guardarAjustes(avisos) {
+      const { error } = await supabase
+        .from("perfil")
+        .update({
+          aviso_premarket: avisos.premarket,
+          aviso_resultado: avisos.resultado,
+          aviso_nocturna: avisos.nocturna,
+        })
+        .eq("id", (await supabase.auth.getUser()).data.user?.id ?? "")
+      if (error) throw error
+    },
+  }
+}
+
+export function crearFuenteDatos(
+  env: Record<string, string | undefined> = import.meta.env,
+): FuenteDatos {
+  const url = env.VITE_SUPABASE_URL
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
+  return url && key ? datosSupabase(url, key) : datosEjemplo
+}
+
+export const fuenteDatos = crearFuenteDatos()
+export const esModoDemo = !(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+)

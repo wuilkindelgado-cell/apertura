@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "preview": "vite preview",
+    "format": "prettier --write src index.html vite.config.ts",
+    "format:check": "prettier --check src index.html vite.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -36,6 +39,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",
+    "prettier": "^3.10.3",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",

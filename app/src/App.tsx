@@ -1,122 +1,253 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react"
+import {
+  BarChart3,
+  CalendarDays,
+  CircleHelp,
+  Home,
+  LineChart,
+  LogOut,
+  Settings,
+} from "lucide-react"
+import { useRegisterSW } from "virtual:pwa-register/react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Toaster } from "@/components/ui/sonner"
+import {
+  Ajustes,
+  Calendario,
+  Cargando,
+  ErrorDatos,
+  Explicacion,
+  Historial,
+  Hoy,
+  Simulacion,
+} from "@/components/Pantallas"
+import { supabaseAuth, enviarEnlaceMagico, sesionInicial, usaSupabase } from "@/lib/auth"
+import {
+  esModoDemo,
+  fuenteDatos,
+  type Activo,
+  type AjustesDatos,
+  type EstadoPipeline,
+  type EventoEconomico,
+  type ExplicacionDatos,
+  type HistorialDatos,
+  type HoyDatos,
+  type SimulacionDatos,
+} from "@/lib/datos"
+import "./App.css"
 
-function App() {
-  const [count, setCount] = useState(0)
+type Pagina = "hoy" | "explicacion" | "historial" | "calendario" | "simulacion" | "ajustes"
+const navegacion: Array<{ id: Pagina; etiqueta: string; icono: typeof Home }> = [
+  { id: "hoy", etiqueta: "Hoy", icono: Home },
+  { id: "explicacion", etiqueta: "Explicación", icono: CircleHelp },
+  { id: "historial", etiqueta: "Historial", icono: BarChart3 },
+  { id: "calendario", etiqueta: "Calendario", icono: CalendarDays },
+  { id: "simulacion", etiqueta: "Simulación", icono: LineChart },
+  { id: "ajustes", etiqueta: "Ajustes", icono: Settings },
+]
 
+function Login() {
+  const [email, setEmail] = useState("")
+  const [estado, setEstado] = useState<"idle" | "enviando" | "enviado" | "error">("idle")
+  const [error, setError] = useState("")
+  const enviar = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setEstado("enviando")
+    try {
+      await enviarEnlaceMagico(email)
+      setEstado("enviado")
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo enviar el enlace.")
+      setEstado("error")
+    }
+  }
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <main className="login-shell">
+      <div className="brand-mark" aria-hidden="true">
+        ↗
+      </div>
+      <h1>Apertura</h1>
+      <p>Señales transparentes para VOO y futuros ES.</p>
+      <form onSubmit={enviar} className="login-card">
+        <h2>Solo por invitación</h2>
+        <p>Ingresa el correo que recibió la invitación.</p>
+        <Label htmlFor="email">Correo electrónico</Label>
+        <Input
+          id="email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="correo@ejemplo.com"
+        />
+        <Button type="submit" disabled={estado === "enviando"}>
+          {estado === "enviando" ? "Enviando…" : "Enviar enlace mágico"}
+        </Button>
+        {estado === "enviado" && <p className="positive">Revisa tu correo para continuar.</p>}
+        {estado === "error" && <p className="negative">{error}</p>}
+      </form>
+      <p className="legal">No es asesoría financiera.</p>
+    </main>
   )
 }
+function ActualizacionPwa() {
+  const {
+    needRefresh: [needRefresh],
+    updateServiceWorker,
+  } = useRegisterSW()
+  return needRefresh ? (
+    <div className="update">
+      <span>Nueva versión disponible</span>
+      <Button size="sm" onClick={() => void updateServiceWorker(true)}>
+        Actualizar
+      </Button>
+    </div>
+  ) : null
+}
 
+function App() {
+  const [pagina, setPagina] = useState<Pagina>("hoy")
+  const [activo, setActivo] = useState<Activo>("VOO")
+  const [rango, setRango] = useState<"hoy" | "semana">("hoy")
+  const [datos, setDatos] = useState<unknown>(null)
+  const [estado, setEstado] = useState<EstadoPipeline>()
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState("")
+  const [sesionLista, setSesionLista] = useState(!usaSupabase)
+  const [sesion, setSesion] = useState(false)
+  useEffect(() => {
+    if (!supabaseAuth) return
+    void sesionInicial().then((actual) => {
+      setSesion(Boolean(actual))
+      setSesionLista(true)
+    })
+    const { data } = supabaseAuth.auth.onAuthStateChange((_event, actual) =>
+      setSesion(Boolean(actual)),
+    )
+    return () => data.subscription.unsubscribe()
+  }, [])
+  useEffect(() => {
+    if (!sesionLista || (usaSupabase && !sesion)) return
+    let vigente = true
+    setCargando(true)
+    setError("")
+    const cargar = async () => {
+      try {
+        if (pagina === "hoy") setDatos(await fuenteDatos.hoy(activo))
+        if (pagina === "explicacion") {
+          const hoy = await fuenteDatos.hoy(activo)
+          setDatos(await fuenteDatos.explicacion(hoy.premarket.id))
+        }
+        if (pagina === "historial") setDatos(await fuenteDatos.historial(activo))
+        if (pagina === "calendario") setDatos(await fuenteDatos.calendario(rango))
+        if (pagina === "simulacion") setDatos(await fuenteDatos.simulacion(activo))
+        if (pagina === "ajustes") {
+          const [ajustes, pipeline] = await Promise.all([
+            fuenteDatos.ajustes(),
+            fuenteDatos.estadoPipeline(),
+          ])
+          setDatos(ajustes)
+          setEstado(pipeline)
+        }
+      } catch (cause) {
+        if (vigente) setError(cause instanceof Error ? cause.message : "Error inesperado")
+      } finally {
+        if (vigente) setCargando(false)
+      }
+    }
+    void cargar()
+    return () => {
+      vigente = false
+    }
+  }, [pagina, activo, rango, sesion, sesionLista])
+  if (!sesionLista) return <Cargando />
+  if (usaSupabase && !sesion) return <Login />
+  const guardarAvisos = (avisos: AjustesDatos["avisos"]) => {
+    void fuenteDatos
+      .guardarAjustes?.(avisos)
+      .catch((cause: unknown) =>
+        setError(cause instanceof Error ? cause.message : "No se pudieron guardar los ajustes."),
+      )
+  }
+  let contenido: React.ReactNode = <Cargando />
+  if (!cargando && error) contenido = <ErrorDatos error={error} />
+  else if (!cargando && pagina === "hoy")
+    contenido = <Hoy datos={datos as HoyDatos} irAExplicacion={() => setPagina("explicacion")} />
+  else if (!cargando && pagina === "explicacion")
+    contenido = <Explicacion datos={datos as ExplicacionDatos} />
+  else if (!cargando && pagina === "historial")
+    contenido = <Historial datos={datos as HistorialDatos} />
+  else if (!cargando && pagina === "calendario")
+    contenido = (
+      <Calendario eventos={datos as EventoEconomico[]} rango={rango} setRango={setRango} />
+    )
+  else if (!cargando && pagina === "simulacion")
+    contenido = <Simulacion datos={datos as SimulacionDatos} />
+  else if (!cargando)
+    contenido = <Ajustes datos={datos as AjustesDatos} estado={estado} alCambiar={guardarAvisos} />
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <a
+          className="wordmark"
+          href="#inicio"
+          onClick={(e) => {
+            e.preventDefault()
+            setPagina("hoy")
+          }}
+        >
+          <span>↗</span> Apertura
+        </a>
+        {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
+        {usaSupabase && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Cerrar sesión"
+            onClick={() => void supabaseAuth?.auth.signOut()}
+          >
+            <LogOut size={18} />
+          </Button>
+        )}
+      </header>
+      <main id="inicio" className="content">
+        <div className="asset-selector" role="group" aria-label="Activo">
+          <button
+            type="button"
+            className={activo === "VOO" ? "selected" : ""}
+            onClick={() => setActivo("VOO")}
+          >
+            VOO
+          </button>
+          <button
+            type="button"
+            className={activo === "ES=F" ? "selected" : ""}
+            onClick={() => setActivo("ES=F")}
+          >
+            Futuros ES
+          </button>
+        </div>
+        {contenido}
+      </main>
+      <nav className="bottom-nav" aria-label="Navegación principal">
+        {navegacion.map(({ id, etiqueta, icono: Icono }) => (
+          <button
+            type="button"
+            key={id}
+            className={pagina === id ? "active" : ""}
+            onClick={() => setPagina(id)}
+          >
+            <Icono size={18} />
+            <span>{etiqueta}</span>
+          </button>
+        ))}
+      </nav>
+      <ActualizacionPwa />
+      <Toaster />
+    </div>
+  )
+}
 export default App
