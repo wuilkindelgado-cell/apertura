@@ -15,12 +15,16 @@ fecha: 2026-12-14
 |---|---|---|
 | `manana.yml` | 08:45 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
 | `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
+| `reentrenamiento.yml` | Domingo, 07:00 ET en invierno / 08:00 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
 
 En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:45 en invierno de EE. UU. y a las 07:45 en verano.
 
 Cada workflow tiene dos crons en UTC (uno para el horario de invierno y otro para el de verano). El primer paso,
 `uv run python -m apertura.produccion ventana manana|noche`, decide cuál de los dos hace el trabajo. Ver [[glosario]]: *cron*,
 *workflow*, *calendario bursátil*.
+
+El reentrenamiento usa un cron semanal fijo (domingo 12:00 UTC). Para ver su informe: **Actions** → corrida de
+**Reentrenamiento semanal** → **Artifacts** → `informe-backtest`.
 
 ## Requisito: secreto `DATABASE_URL`
 

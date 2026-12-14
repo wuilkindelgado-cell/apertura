@@ -292,6 +292,8 @@ export const datosEjemplo: FuenteDatos = {
 type Fila = Record<string, unknown>
 const numero = (value: unknown) => Number(value ?? 0)
 const activoDe = (serie: unknown): Activo => (serie === "ES=F" ? "ES=F" : "VOO")
+const aciertoBacktest = (fila: Fila | null | undefined) =>
+  numero((fila?.modelo as Fila | null | undefined)?.acierto_backtest)
 
 function aPrediccion(fila: Fila): Prediccion {
   const serie = fila.serie as Fila | null
@@ -316,27 +318,27 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
   const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
     const { data, error } = await supabase
       .from("prediccion")
-      .select("*, serie:serie_id(codigo)")
+      .select("*, serie:serie_id(codigo), modelo:modelo_id(acierto_backtest)")
       .eq("momento", momento)
       .eq("serie.codigo", activo)
       .order("fecha_objetivo", { ascending: false })
       .limit(1)
-      .single()
+      .maybeSingle()
     if (error) throw error
-    return aPrediccion(data as unknown as Fila)
+    return data as unknown as Fila | null
   }
   return {
     async hoy(activo) {
-      const [pre, noche] = await Promise.all([
+      const [preFila, nocheFila] = await Promise.all([
         obtenerPrediccion(activo, "premarket"),
         obtenerPrediccion(activo, "nocturna"),
       ])
       return {
         activo,
-        premarket: pre,
-        nocturna: noche,
+        premarket: aPrediccion(preFila ?? nocheFila ?? {}),
+        nocturna: aPrediccion(nocheFila ?? preFila ?? {}),
         metodo: "Señal: futuros ES (variación nocturna)",
-        aciertoHistorico: 0.85,
+        aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
         mercados: [],
       }
     },

@@ -9,6 +9,7 @@ vi.mock("@supabase/supabase-js", () => ({
 import { crearFuenteDatos, datosEjemplo, datosSupabase } from "."
 
 describe("selección de fuente de datos", () => {
+  beforeEach(() => vi.clearAllMocks())
   it("usa datos de ejemplo sin variables de Supabase", () => {
     expect(crearFuenteDatos({})).toBe(datosEjemplo)
   })
@@ -51,5 +52,60 @@ describe("selección de fuente de datos", () => {
     expect(consulta.select).toHaveBeenCalledWith(
       expect.stringContaining("serie:serie_id!inner(codigo)"),
     )
+  })
+
+  it("usa el acierto del modelo de la predicción premarket", async () => {
+    const consulta = (data: unknown) => {
+      const cadena = {
+        select: vi.fn(),
+        eq: vi.fn(),
+        order: vi.fn(),
+        limit: vi.fn(),
+        maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+      }
+      cadena.select.mockReturnValue(cadena)
+      cadena.eq.mockReturnValue(cadena)
+      cadena.order.mockReturnValue(cadena)
+      cadena.limit.mockReturnValue(cadena)
+      return cadena
+    }
+    const consultaPremarket = consulta({
+      id: 1,
+      fecha_objetivo: "2026-12-14",
+      momento: "premarket",
+      modelo: { acierto_backtest: 0.87 },
+      serie: { codigo: "VOO" },
+    })
+    const consultaNocturna = consulta({
+      id: 2,
+      fecha_objetivo: "2026-12-15",
+      momento: "nocturna",
+      modelo: { acierto_backtest: 0.56 },
+      serie: { codigo: "VOO" },
+    })
+    cliente.from.mockReturnValueOnce(consultaPremarket).mockReturnValueOnce(consultaNocturna)
+
+    const datos = await datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO")
+
+    expect(datos.aciertoHistorico).toBe(0.87)
+    expect(consultaPremarket.select).toHaveBeenCalledWith(
+      "*, serie:serie_id(codigo), modelo:modelo_id(acierto_backtest)",
+    )
+
+    cliente.from.mockReset()
+    cliente.from.mockReturnValueOnce(consulta(null)).mockReturnValueOnce(consultaNocturna)
+    await expect(
+      datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO"),
+    ).resolves.toMatchObject({
+      aciertoHistorico: 0.56,
+    })
+
+    cliente.from.mockReset()
+    cliente.from.mockReturnValue(consulta(null))
+    await expect(
+      datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO"),
+    ).resolves.toMatchObject({
+      aciertoHistorico: 0,
+    })
   })
 })

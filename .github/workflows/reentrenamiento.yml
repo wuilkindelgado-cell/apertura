@@ -1,0 +1,77 @@
+name: Reentrenamiento semanal
+
+on:
+  schedule:
+    - cron: "0 12 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: apertura-reentrenamiento
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  reentrenamiento:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: base
+        name: Comprobar base de datos
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL no está configurada; se omite la ejecución."
+            echo "disponible=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "disponible=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.base.outputs.disponible == 'true'
+      - name: Sincronizar dependencias
+        if: steps.base.outputs.disponible == 'true'
+        working-directory: pipeline
+        run: uv sync
+      - id: reentrenar
+        name: Ejecutar backtest y selección semanal
+        if: steps.base.outputs.disponible == 'true'
+        working-directory: pipeline
+        run: uv run python -m apertura.modelo.semanal --salida informe-backtest.md
+      - name: Subir informe de backtest
+        if: always() && hashFiles('pipeline/informe-backtest.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-backtest
+          path: pipeline/informe-backtest.md
+          retention-days: 90
+      - name: Avisar modelo que supera la línea base
+        if: steps.reentrenar.outputs.modelo_supera == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh label create modelo-supera-linea-base --force
+          enlace="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue create \
+            --title "Modelo supera la línea base" \
+            --label modelo-supera-linea-base \
+            --body "El reentrenamiento semanal detectó evidencia con IC 95 % para: ${{ steps.reentrenar.outputs.claves_modelo_supera }}. Informe y corrida: $enlace. La promoción a producción es manual: revisar el informe y escribir el código del modelo en producción mediante su PR (ADR-019)."
+      - name: Avisar fallo
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh label create fallo-pipeline --force
+          enlace="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          issue="$(gh issue list --state open --label fallo-pipeline --json number --jq '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Falló el reentrenamiento semanal: $enlace"
+          else
+            gh issue create --title "Fallo del pipeline" --label fallo-pipeline --body "Falló el reentrenamiento semanal: $enlace"
+          fi
