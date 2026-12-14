@@ -10,6 +10,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "beautifulsoup4>=4.15.0",
+    "scikit-learn>=1.10.0",
+    "lightgbm>=4.7.0",
 ]
 
 [dependency-groups]
@@ -34,6 +36,8 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
+# Sin caché: las carpetas que crea el sandbox de Codex quedan con permisos que no se pueden borrar.
+addopts = "-p no:cacheprovider"
 testpaths = ["tests"]
 markers = [
     "integracion: necesita Docker con Postgres (se salta si no hay TEST_DATABASE_URL)",
