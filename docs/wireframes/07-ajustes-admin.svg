@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="44.0" fill="#1e1e1e" font-size="22.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura</tspan></text>
+  <ellipse cx="351.0" cy="34.0" rx="14.0" ry="14.0" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="345.0" y="38.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="345.0" dy="0">N</tspan></text>
+  <text x="20.0" y="77.0" fill="#1e1e1e" font-size="19.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Ajustes</tspan></text>
+  <text x="20.0" y="96.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Notificaciones y administración</tspan></text>
+  <text x="20.0" y="125.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Avisos</tspan></text>
+  <rect x="20.0" y="139.0" width="350.0" height="48.0" rx="9.6" ry="9.6" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="32.0" y="160.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">Predicción premarket</tspan></text>
+  <text x="32.0" y="175.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">8:50 ET · activado</tspan></text>
+  <rect x="323.0" y="152.0" width="31.0" height="19.0" rx="3.8" ry="3.8" fill="#2f9e44" stroke="#2f9e44" stroke-width="1.0"/>
+  <ellipse cx="343.5" cy="161.5" rx="6.5" ry="6.5" fill="#ffffff" stroke="#868e96" stroke-width="1.0"/>
+  <rect x="20.0" y="196.0" width="350.0" height="48.0" rx="9.6" ry="9.6" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="32.0" y="217.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">Resultado de la apertura</tspan></text>
+  <text x="32.0" y="232.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">9:40 ET · activado</tspan></text>
+  <rect x="323.0" y="209.0" width="31.0" height="19.0" rx="3.8" ry="3.8" fill="#2f9e44" stroke="#2f9e44" stroke-width="1.0"/>
+  <ellipse cx="343.5" cy="218.5" rx="6.5" ry="6.5" fill="#ffffff" stroke="#868e96" stroke-width="1.0"/>
+  <rect x="20.0" y="253.0" width="350.0" height="48.0" rx="9.6" ry="9.6" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="32.0" y="274.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">Predicción nocturna</tspan></text>
+  <text x="32.0" y="289.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">16:45 ET · desactivado</tspan></text>
+  <rect x="323.0" y="266.0" width="31.0" height="19.0" rx="3.8" ry="3.8" fill="#dee2e6" stroke="#868e96" stroke-width="1.0"/>
+  <ellipse cx="332.5" cy="275.5" rx="6.5" ry="6.5" fill="#ffffff" stroke="#868e96" stroke-width="1.0"/>
+  <text x="20.0" y="339.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Admin</tspan></text>
+  <rect x="20.0" y="350.0" width="350.0" height="45.0" rx="9.0" ry="9.0" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="33.0" y="376.0" fill="#868e96" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="33.0" dy="0">correo@ejemplo.com</tspan></text>
+  <text x="270.0" y="376.0" fill="#2f9e44" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="270.0" dy="0">Invitar</tspan></text>
+  <text x="20.0" y="431.0" fill="#1e1e1e" font-size="15.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Pipeline</tspan></text>
+  <text x="25.0" y="456.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Ingesta</tspan></text>
+  <text x="178.0" y="455.0" fill="#868e96" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="178.0" dy="0">08:42</tspan></text>
+  <text x="300.0" y="456.0" fill="#2f9e44" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="300.0" dy="0">ok</tspan></text>
+  <text x="25.0" y="485.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Premarket</tspan></text>
+  <text x="178.0" y="484.0" fill="#868e96" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="178.0" dy="0">08:50</tspan></text>
+  <text x="300.0" y="485.0" fill="#2f9e44" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="300.0" dy="0">ok</tspan></text>
+  <text x="25.0" y="514.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Resultado</tspan></text>
+  <text x="178.0" y="513.0" fill="#868e96" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="178.0" dy="0">Ayer 09:40</tspan></text>
+  <text x="300.0" y="514.0" fill="#2f9e44" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="300.0" dy="0">ok</tspan></text>
+  <text x="25.0" y="543.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Entrenamiento</tspan></text>
+  <text x="178.0" y="542.0" fill="#868e96" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="178.0" dy="0">Dom 18:00</tspan></text>
+  <text x="300.0" y="543.0" fill="#e03131" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="300.0" dy="0">error</tspan></text>
+  <text x="20.0" y="587.0" fill="#1e1e1e" font-size="15.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Modelo activo</tspan></text>
+  <rect x="20.0" y="596.0" width="350.0" height="35.0" rx="7.0" ry="7.0" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="32.0" y="618.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="32.0" dy="0">v1.4 · XGBoost · backtest 55 %</tspan></text>
+  <rect x="20.0" y="654.0" width="350.0" height="43.0" rx="8.6" ry="8.6" fill="#ffffff" stroke="#e03131" stroke-width="1.0"/>
+  <text x="198.0" y="681.0" fill="#e03131" font-size="14.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="198.0" dy="0">Cerrar sesión</tspan></text>
+  <text x="194.0" y="731.0" fill="#868e96" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="194.0" dy="0">No es asesoría financiera.</tspan></text>
+</svg>

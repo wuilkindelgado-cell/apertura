@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="44.0" fill="#1e1e1e" font-size="22.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura</tspan></text>
+  <ellipse cx="351.0" cy="34.0" rx="14.0" ry="14.0" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="345.0" y="38.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="345.0" dy="0">N</tspan></text>
+  <text x="20.0" y="121.0" fill="#1e1e1e" font-size="19.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Historial</tspan></text>
+  <text x="20.0" y="140.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Rendimiento verificado de las predicciones</tspan></text>
+  <rect x="20.0" y="151.0" width="168.0" height="65.0" rx="12" ry="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="30.0" y="172.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">7 d</tspan></text>
+  <text x="30.0" y="197.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">57 %</tspan></text>
+  <text x="30.0" y="209.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">4 / 7</tspan></text>
+  <rect x="202.0" y="151.0" width="168.0" height="65.0" rx="12" ry="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="212.0" y="172.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="212.0" dy="0">30 d</tspan></text>
+  <text x="212.0" y="197.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="212.0" dy="0">56 %</tspan></text>
+  <text x="212.0" y="209.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="212.0" dy="0">14 / 25</tspan></text>
+  <rect x="20.0" y="224.0" width="168.0" height="65.0" rx="12" ry="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="30.0" y="245.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">Total</tspan></text>
+  <text x="30.0" y="270.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">55 %</tspan></text>
+  <text x="30.0" y="282.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="30.0" dy="0">112 / 203</tspan></text>
+  <text x="20.0" y="325.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Comparación con líneas base</tspan></text>
+  <text x="25.0" y="352.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Modelo Apertura</tspan></text>
+  <rect x="154.0" y="344.0" width="150.0" height="9.0" rx="1.8" ry="1.8" fill="#e9ecef" stroke="#ced4da" stroke-width="1.0"/>
+  <rect x="154.0" y="344.0" width="82.0" height="9.0" rx="1.8" ry="1.8" fill="#2f9e44" stroke="#2f9e44" stroke-width="1.0"/>
+  <text x="320.0" y="352.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="320.0" dy="0">55 %</tspan></text>
+  <text x="25.0" y="380.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Siempre alza</tspan></text>
+  <rect x="154.0" y="372.0" width="150.0" height="9.0" rx="1.8" ry="1.8" fill="#e9ecef" stroke="#ced4da" stroke-width="1.0"/>
+  <rect x="154.0" y="372.0" width="78.0" height="9.0" rx="1.8" ry="1.8" fill="#868e96" stroke="#868e96" stroke-width="1.0"/>
+  <text x="320.0" y="380.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="320.0" dy="0">52 %</tspan></text>
+  <text x="25.0" y="408.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Futuros ES</tspan></text>
+  <rect x="154.0" y="400.0" width="150.0" height="9.0" rx="1.8" ry="1.8" fill="#e9ecef" stroke="#ced4da" stroke-width="1.0"/>
+  <rect x="154.0" y="400.0" width="81.0" height="9.0" rx="1.8" ry="1.8" fill="#868e96" stroke="#868e96" stroke-width="1.0"/>
+  <text x="320.0" y="408.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="320.0" dy="0">54 %</tspan></text>
+  <text x="25.0" y="436.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Ayer</tspan></text>
+  <rect x="154.0" y="428.0" width="150.0" height="9.0" rx="1.8" ry="1.8" fill="#e9ecef" stroke="#ced4da" stroke-width="1.0"/>
+  <rect x="154.0" y="428.0" width="73.0" height="9.0" rx="1.8" ry="1.8" fill="#868e96" stroke="#868e96" stroke-width="1.0"/>
+  <text x="320.0" y="436.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="320.0" dy="0">49 %</tspan></text>
+  <text x="20.0" y="471.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Días recientes</tspan></text>
+  <rect x="20.0" y="484.0" width="350.0" height="52.0" rx="10.4" ry="10.4" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="504.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Vie 11 dic</tspan></text>
+  <text x="31.0" y="523.0" fill="#1e1e1e" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">ALZA 61 % · prev. +0,1/+0,5 · real +0,4 %</tspan></text>
+  <text x="338.0" y="516.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="338.0" dy="0">✓</tspan></text>
+  <rect x="20.0" y="538.0" width="350.0" height="52.0" rx="10.4" ry="10.4" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="558.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Jue 10 dic</tspan></text>
+  <text x="31.0" y="577.0" fill="#1e1e1e" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">BAJA 58 % · prev. −0,5/−0,1 · real +0,2 %</tspan></text>
+  <text x="338.0" y="570.0" fill="#e03131" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="338.0" dy="0">×</tspan></text>
+  <rect x="20.0" y="592.0" width="350.0" height="52.0" rx="10.4" ry="10.4" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="612.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Mié 9 dic</tspan></text>
+  <text x="31.0" y="631.0" fill="#1e1e1e" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">NEUTRAL 51 % · prev. −0,1/+0,1 · real −0,2 %</tspan></text>
+  <text x="338.0" y="624.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="338.0" dy="0">✓</tspan></text>
+  <rect x="20.0" y="646.0" width="350.0" height="52.0" rx="10.4" ry="10.4" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="666.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Mar 8 dic</tspan></text>
+  <text x="31.0" y="685.0" fill="#1e1e1e" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">ALZA 64 % · prev. +0,2/+0,6 · real +0,5 %</tspan></text>
+  <text x="338.0" y="678.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="338.0" dy="0">✓</tspan></text>
+  <rect x="20.0" y="700.0" width="350.0" height="52.0" rx="10.4" ry="10.4" fill="#ffffff" stroke="#ced4da" stroke-width="1.0"/>
+  <text x="31.0" y="720.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">Lun 7 dic</tspan></text>
+  <text x="31.0" y="739.0" fill="#1e1e1e" font-size="11.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="31.0" dy="0">BAJA 57 % · prev. −0,4/−0,1 · real −0,3 %</tspan></text>
+  <text x="338.0" y="732.0" fill="#2f9e44" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="338.0" dy="0">✓</tspan></text>
+  <polyline points="14.0,772.0 376.0,772.0" fill="none" stroke="#868e96" stroke-width="1.0"/>
+  <text x="55.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="55.0" dy="0">Hoy</tspan></text>
+  <text x="126.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="126.0" dy="0">Explicación</tspan></text>
+  <rect x="172.0" y="779.0" width="50.0" height="4.0" rx="0.8" ry="0.8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="1.0"/>
+  <text x="197.0" y="801.0" fill="#1e1e1e" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="197.0" dy="0">Historial</tspan></text>
+  <text x="268.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="268.0" dy="0">Calendario</tspan></text>
+  <text x="339.0" y="801.0" fill="#868e96" font-size="10.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="middle"><tspan x="339.0" dy="0">Simulación</tspan></text>
+  <rect x="20.0" y="58.0" width="350.0" height="30.0" rx="6.0" ry="6.0" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <rect x="22.0" y="60.0" width="171.0" height="26.0" rx="5.2" ry="5.2" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="88.0" y="78.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="88.0" dy="0">VOO</tspan></text>
+  <text x="248.0" y="78.0" fill="#495057" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="248.0" dy="0">Futuros ES</tspan></text>
+  <rect x="202.0" y="224.0" width="168.0" height="65.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="212.0" y="245.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="212.0" dy="0">Real dentro del rango</tspan></text>
+  <text x="212.0" y="270.0" fill="#1e1e1e" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="212.0" dy="0">78 %</tspan></text>
+</svg>
