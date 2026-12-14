@@ -139,3 +139,19 @@ fecha: 2026-12-14
   pasa a producción solo.
 - **Descartado:** mostrar el modelo como "IA que predice" sin ventaja demostrada (engañaría a los usuarios).
 - **Siguiente:** acumular historia de noticias y calendario (features que hoy no se pueden probar) y revisar en 3–6 meses.
+
+## ADR-018: Jobs diarios en GitHub Actions con doble cron y ventana en hora de Nueva York
+
+- **Estado:** aceptada (2026-12-14), issue #10.
+- **Problema:** el cron de GitHub Actions solo entiende UTC, y la hora de Nueva York cambia entre invierno (UTC−5) y verano (UTC−4).
+  Además, GitHub puede retrasar las corridas programadas varios minutos.
+- **Decisión:** cada workflow tiene **dos crons** (uno por cada horario) y el primer paso pregunta a `apertura.produccion ventana`
+  si es la hora correcta en Nueva York y si hoy abre la bolsa (calendario NYSE de `pandas-market-calendars`, con feriados y cierres
+  tempranos). Solo la corrida que cae en la ventana hace el trabajo; la otra termina en verde sin hacer nada.
+  - Mañana: crons 12:45 y 13:45 UTC → ventana 08:30–09:29 ET.
+  - Noche: crons 20:35 y 21:35 UTC → ventana 16:15–23:59 ET.
+- **Idempotencia:** si la predicción ya existe, no se vuelve a escribir (salvo `--forzar`), así una corrida repetida no cambia nada.
+- **Aviso de fallo:** si un paso falla, el workflow abre (o comenta) un issue con la etiqueta `fallo-pipeline`, que llega como
+  notificación de GitHub. Además queda `estado = 'error'` en `ejecucion_pipeline`, que la app muestra en Ajustes.
+- **Descartado:** un servidor propio con cron (cuesta dinero y hay que mantenerlo); `pg_cron` en Supabase (no puede ejecutar Python
+  ni descargar datos de yfinance).

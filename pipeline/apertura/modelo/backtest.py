@@ -195,6 +195,51 @@ def _particion_cqr(entrenamiento: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFr
     return entrenamiento.iloc[:corte], entrenamiento.iloc[corte:]
 
 
+def ajustar_rango_cqr(
+    entrenamiento: pd.DataFrame,
+    prueba: pd.DataFrame,
+    objetivo: str,
+    columnas: list[str],
+    parametros: ParametrosModelo,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Ajusta cuantiles LightGBM y calibra el intervalo al 80 % con CQR temporal."""
+    p10, p50, p90, _, _ = _ajustar_rango_cqr_detallado(entrenamiento, prueba, objetivo, columnas, parametros)
+    return p10, p50, p90
+
+
+def _ajustar_rango_cqr_detallado(
+    entrenamiento: pd.DataFrame,
+    prueba: pd.DataFrame,
+    objetivo: str,
+    columnas: list[str],
+    parametros: ParametrosModelo,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Calcula el CQR y conserva los cuantiles sin conformal para el informe histórico."""
+    ajuste_rango, calibracion_rango = _particion_cqr(entrenamiento)
+    imputador_rango = _preprocesador_arbol().fit(ajuste_rango[columnas])
+    x_ajuste_rango = imputador_rango.transform(ajuste_rango[columnas])
+    x_calibracion_rango = imputador_rango.transform(calibracion_rango[columnas])
+    x_prueba_rango = imputador_rango.transform(prueba[columnas])
+    modelos_rango = _modelos_rango(parametros)
+    predicciones_prueba: list[np.ndarray] = []
+    predicciones_calibracion: list[np.ndarray] = []
+    y_rango = ajuste_rango[f"gap_pct_{objetivo}"].astype(float)
+    for modelo in modelos_rango.values():
+        modelo.fit(x_ajuste_rango, y_rango)
+        predicciones_prueba.append(modelo.predict(x_prueba_rango))
+        predicciones_calibracion.append(modelo.predict(x_calibracion_rango))
+    p10_sin_conformal, p50, p90_sin_conformal = ordenar_cuantiles(*predicciones_prueba)
+    p10_calibracion, _, p90_calibracion = ordenar_cuantiles(*predicciones_calibracion)
+    p10, p90, _ = aplicar_cqr(
+        p10_sin_conformal,
+        p90_sin_conformal,
+        calibracion_rango[f"gap_pct_{objetivo}"].to_numpy(dtype=float),
+        p10_calibracion,
+        p90_calibracion,
+    )
+    return p10, p50, p90, p10_sin_conformal, p90_sin_conformal
+
+
 def _features_sigue_futuros(datos: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
     """Añade las dos transformaciones de futuros sin alterar las features generales."""
     salida = datos.loc[:, columnas].copy()
@@ -235,28 +280,8 @@ def _predecir_pliegue(
         x_entrenamiento_arbol, y_entrenamiento
     )
 
-    # CQR: los cuantiles no ven el último quinto hasta calcular q.
-    ajuste_rango, calibracion_rango = _particion_cqr(entrenamiento)
-    imputador_rango = _preprocesador_arbol().fit(ajuste_rango[columnas])
-    x_ajuste_rango = imputador_rango.transform(ajuste_rango[columnas])
-    x_calibracion_rango = imputador_rango.transform(calibracion_rango[columnas])
-    x_prueba_rango = imputador_rango.transform(x_prueba)
-    modelos_rango = _modelos_rango(parametros)
-    predicciones_prueba: list[np.ndarray] = []
-    predicciones_calibracion: list[np.ndarray] = []
-    y_rango = ajuste_rango[f"gap_pct_{objetivo}"].astype(float)
-    for modelo in modelos_rango.values():
-        modelo.fit(x_ajuste_rango, y_rango)
-        predicciones_prueba.append(modelo.predict(x_prueba_rango))
-        predicciones_calibracion.append(modelo.predict(x_calibracion_rango))
-    p10_sin_conformal, p50, p90_sin_conformal = ordenar_cuantiles(*predicciones_prueba)
-    p10_calibracion, _, p90_calibracion = ordenar_cuantiles(*predicciones_calibracion)
-    p10, p90, _ = aplicar_cqr(
-        p10_sin_conformal,
-        p90_sin_conformal,
-        calibracion_rango[f"gap_pct_{objetivo}"].to_numpy(dtype=float),
-        p10_calibracion,
-        p90_calibracion,
+    p10, p50, p90, p10_sin_conformal, p90_sin_conformal = _ajustar_rango_cqr_detallado(
+        entrenamiento, prueba, objetivo, columnas, parametros
     )
     comun = prueba[
         [

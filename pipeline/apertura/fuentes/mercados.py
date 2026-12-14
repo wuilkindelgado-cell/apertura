@@ -16,6 +16,7 @@ COLUMNAS_SALIDA = ["codigo", "fecha", "apertura", "maximo", "minimo", "cierre", 
 COLUMNAS_DIVIDENDOS = ["codigo", "fecha", "monto"]
 COLUMNAS_HORARIAS = ["codigo", "capturado_en", "precio"]
 ZONA_NUEVA_YORK = ZoneInfo("America/New_York")
+CODIGOS_EXTRANJEROS = {"^N225", "^HSI", "^STOXX50E", "^GDAXI"}
 
 
 def _columnas_de_ticker(df_crudo: pd.DataFrame, codigo: str) -> pd.DataFrame:
@@ -28,7 +29,12 @@ def _columnas_de_ticker(df_crudo: pd.DataFrame, codigo: str) -> pd.DataFrame:
     raise ValueError(f"La respuesta de yfinance no contiene el ticker {codigo}")
 
 
-def normalizar_yfinance(df_crudo: pd.DataFrame, codigo: str, ahora: datetime | None = None) -> pd.DataFrame:
+def normalizar_yfinance(
+    df_crudo: pd.DataFrame,
+    codigo: str,
+    ahora: datetime | None = None,
+    incluir_hoy_extranjeros: bool = False,
+) -> pd.DataFrame:
     """Convierte una respuesta diaria de yfinance en precios largos y validados."""
     if df_crudo.empty:
         return pd.DataFrame(columns=COLUMNAS_SALIDA)
@@ -73,7 +79,7 @@ def normalizar_yfinance(df_crudo: pd.DataFrame, codigo: str, ahora: datetime | N
         ahora_et = ahora_et.replace(tzinfo=zona)
     else:
         ahora_et = ahora_et.astimezone(zona)
-    if ahora_et.time() < hora(16, 15):
+    if ahora_et.time() < hora(16, 15) and not (incluir_hoy_extranjeros and codigo in CODIGOS_EXTRANJEROS):
         datos = datos.loc[datos["fecha"] != ahora_et.date()].copy()
     return datos.reset_index(drop=True)[COLUMNAS_SALIDA]
 
@@ -83,6 +89,7 @@ def descargar_diario(
     desde: date,
     hasta: date | None = None,
     ahora: datetime | None = None,
+    incluir_hoy_extranjeros: bool = False,
 ) -> pd.DataFrame:
     """Descarga en serie para evitar bloqueos de la caché sqlite de yfinance."""
     hasta_real = hasta or date.today()
@@ -102,7 +109,14 @@ def descargar_diario(
                 )
                 if crudo.empty:
                     raise RuntimeError("yfinance no devolvió barras")
-                resultados.append(normalizar_yfinance(crudo, codigo, ahora=ahora))
+                resultados.append(
+                    normalizar_yfinance(
+                        crudo,
+                        codigo,
+                        ahora=ahora,
+                        incluir_hoy_extranjeros=incluir_hoy_extranjeros,
+                    )
+                )
                 break
             except Exception as error:
                 ultimo_error = error

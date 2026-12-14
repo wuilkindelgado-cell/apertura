@@ -12,14 +12,18 @@ tags: [indice]
 1. ✅ [[requerimientos]]: qué hace la V1 y cuándo está terminada
 2. ✅ [[modelo-datos]]: tablas y relaciones (fuente: `modelo-datos.dbml`)
 3. ✅ [[arquitectura]]: piezas del sistema y horario diario
-   - [[decisiones]]: por qué cada tecnología (ADR-001 a ADR-017)
+   - [[decisiones]]: por qué cada tecnología (ADR-001 a ADR-018)
 4. ✅ [[wireframes]]: bocetos de las 7 pantallas (Excalidraw)
 5. 🟡 Fase 1 — Datos
    - 🟡 [[configuracion-cuentas]]: crear cuentas y claves (issue #3)
    - ✅ Migraciones de Supabase + pruebas RLS (issue #4) → `supabase/`
 6. 🟡 Fase 2 — Modelo
    - ✅ [[backtest]]: resultados honestos del walk-forward (issue #8)
-7. ⬜ Fases 3–5 → tablero en GitHub Projects
+   - ✅ Rango calibrado (CQR) y selección para producción (issue #20, ADR-017)
+7. 🟡 Fase 3 — Producción
+   - 🟡 [[operacion]]: jobs diarios en GitHub Actions (issue #10)
+8. 🟡 Fase 4 — App: PWA con 6 pantallas y modo demo (issue #12, falta Web Push)
+9. ⬜ Fase 5 → tablero en GitHub Projects
 
 ## Referencia
 

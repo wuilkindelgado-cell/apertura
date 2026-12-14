@@ -16,6 +16,11 @@ tags: [referencia]
 | **Calibración** | Ajustar las probabilidades del modelo para que "60 %" ocurra de verdad 6 de cada 10 veces. |
 | **Capacitor** | Herramienta que empaqueta una app web como app nativa de Android (APK). |
 | **Cron** | Forma estándar de programar tareas por hora ("a las 13:45 UTC de lunes a viernes"). |
+| **CQR** | *Conformalized Quantile Regression*: ajusta el rango del modelo con sus errores en datos que no vio, para que el "rango del 80 %" contenga de verdad ~8 de cada 10 aperturas. |
+| **Línea base** | Regla simple contra la que se compara el modelo (por ejemplo "siempre alza" o "sigue a los futuros"). Si el modelo no le gana, no aporta. |
+| **Workflow** | Archivo `.github/workflows/*.yml` que le dice a GitHub Actions qué pasos ejecutar y cuándo (en cada PR, con un cron o a mano). |
+| **workflow_dispatch** | Botón "Run workflow" de GitHub Actions para lanzar un workflow a mano, con opciones (p. ej. `forzar`). |
+| **Calendario bursátil** | Lista de días y horas en que abre la bolsa de Nueva York (sin fines de semana ni feriados, con cierres tempranos). |
 | **Idempotente** | Que se puede ejecutar varias veces con el mismo resultado (p. ej. la semilla no duplica filas). |
 | **Feature** | Variable de entrada del modelo, por ejemplo "variación nocturna del futuro ES". |
 | **Futuros ES** | Contrato de futuros sobre el S&P 500 (E-mini). Cotiza casi 24 h, de domingo a viernes, así que se mueve durante la noche. |
