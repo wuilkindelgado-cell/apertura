@@ -1,7 +1,7 @@
-// NISHA — modelo de datos v0.1 (2026-12-14)
+// Apertura — modelo de datos v0.2 (2026-12-14)
 // Ver docs/modelo-datos.md para las notas de diseño.
 
-Project nisha {
+Project apertura {
   database_type: 'PostgreSQL'
 }
 
@@ -9,6 +9,9 @@ Table perfil {
   id uuid [pk, note: '= auth.users.id (Supabase Auth)']
   nombre text
   rol text [not null, default: 'miembro', note: 'admin | miembro']
+  aviso_premarket bool [default: true]
+  aviso_resultado bool [default: true]
+  aviso_nocturna bool [default: false]
   creado_en timestamptz [default: `now()`]
 }
 

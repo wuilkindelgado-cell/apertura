@@ -1,4 +1,4 @@
-# Arquitectura — NISHA
+# Arquitectura — Apertura
 
 > Versión 0.1 · 2026-12-14 · Basada en [requerimientos.md](requerimientos.md) y [modelo-datos.md](modelo-datos.md)
 
@@ -65,9 +65,9 @@ flowchart LR
 
 | Hora ET | Tarea | Qué hace |
 |---|---|---|
-| 16:30 | `nocturna` | Ingesta del día → predicción nocturna → cartera simulada decide si "compra al cierre". |
-| 08:45 | `premarket` | Asia, Europa, futuros nocturnos, datos de las 8:30 → predicción premarket → **push**. |
-| 09:35 | `resultado` | Apertura real del VOO → acierto, cierre de operaciones simuladas → **push** del resultado. |
+| 16:30 | `nocturna` | Ingesta del día → predicción nocturna → cartera simulada decide si "compra al cierre" → push 16:45 (opcional). |
+| 08:45 | `premarket` | Asia, Europa, futuros nocturnos, datos de las 8:30 → predicción premarket → **push 8:50**. |
+| 09:35 | `resultado` | Apertura real del VOO → acierto, cierre de operaciones simuladas → **push 9:40** del resultado. |
 | Dom 12:00 | `entrenamiento` | Reentrena, hace backtest *walk-forward*, promueve el modelo solo si es mejor. |
 
 - El *cron* de GitHub usa **UTC** y puede atrasarse varios minutos. Se programa en UTC para invierno y verano,
@@ -112,12 +112,12 @@ ADR = *Architecture Decision Record*: qué se decidió, por qué y qué se desca
 ## 5. Estructura del repositorio (prevista)
 
 ```
-NISHA/
+Apertura/
 ├── docs/                  # requerimientos, arquitectura, modelo de datos, wireframes, backtest
 ├── supabase/
 │   └── migrations/        # SQL versionado: tablas, vistas, políticas RLS
 ├── pipeline/              # Python
-│   ├── nisha/
+│   ├── apertura/
 │   │   ├── fuentes/       # un módulo por fuente (rss, fred, tesoro, yfinance, gdelt)
 │   │   ├── nlp/           # FinBERT, categorías
 │   │   ├── features/

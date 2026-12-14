@@ -1,4 +1,4 @@
-# NISHA — Modelo predictivo del VOO
+# Apertura — Modelo predictivo del VOO
 
 Predice cada día de mercado si el ETF **VOO** (S&P 500) abrirá **al alza o a la baja**, a partir de noticias
 financieras y políticas de EE. UU., mercados globales, bonos y subastas del Tesoro. Da una probabilidad,

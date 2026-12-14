@@ -1,4 +1,4 @@
-# Modelo de datos — NISHA
+# Modelo de datos — Apertura
 
 > Versión 0.1 · 2026-12-14. Fuente editable: [modelo-datos.dbml](modelo-datos.dbml) (extensión vscode-dbml).
 > Base de datos: PostgreSQL en Supabase. `auth.users` la gestiona Supabase Auth.
@@ -23,6 +23,9 @@ erDiagram
         uuid id PK "= auth.users.id"
         text nombre
         text rol "admin | miembro"
+        bool aviso_premarket "default true"
+        bool aviso_resultado "default true"
+        bool aviso_nocturna "default false"
         timestamptz creado_en
     }
     SUSCRIPCION_PUSH {

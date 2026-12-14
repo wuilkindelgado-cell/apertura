@@ -1,4 +1,4 @@
-# Requerimientos — NISHA (modelo predictivo del VOO)
+# Requerimientos — Apertura (modelo predictivo del VOO)
 
 > Versión 0.1 · 2026-12-14 · Estado: borrador para revisar
 
@@ -7,7 +7,7 @@
 Cada día de mercado queremos saber, **antes de la apertura de Wall Street (9:30 a. m. hora de Nueva York)**,
 si el ETF **VOO** (Vanguard S&P 500) probablemente abrirá **al alza o a la baja** respecto al cierre anterior.
 Hoy eso exige leer a mano noticias financieras y políticas de EE. UU., mirar los mercados de Asia y Europa,
-los futuros del S&P 500, los bonos del Tesoro y el calendario de datos económicos. NISHA lo automatiza,
+los futuros del S&P 500, los bonos del Tesoro y el calendario de datos económicos. Apertura lo automatiza,
 da una probabilidad, explica el porqué y lleva la cuenta honesta de cuánto acierta.
 
 ### Expectativa realista
@@ -21,7 +21,7 @@ tasa de acierto real, sin maquillar.
 | Usuario | Qué hace |
 |---|---|
 | **Administrador** (el dueño) | Invita miembros, ve la salud del sistema, ve versiones del modelo. |
-| **Miembro** (grupo pequeño, por invitación) | Recibe la predicción, ve historial, explicación, calendario y su cartera simulada. |
+| **Miembro** (por invitación; V1: 1 miembro) | Recibe la predicción, ve historial, explicación, calendario y su cartera simulada. |
 
 No hay registro público: solo se entra por invitación.
 
@@ -99,11 +99,25 @@ Meta de calidad (se mide, pero no bloquea la V1): acierto > 55 % en el backtest 
 | Futuros | Predice la dirección del futuro del S&P 500 (ES) entre el cierre y las 8:45 ET. |
 | Ayer | Repite la dirección del día anterior. |
 
-## 7. Preguntas abiertas
+## 7. Decisiones tomadas (antes preguntas abiertas)
 
-1. ¿Nombre final de la app? (provisional: **NISHA**).
-2. ¿Cuántas personas tendrá el grupo? (afecta límites del plan gratuito).
-3. ¿Hora de las notificaciones? Lima = ET en invierno, 1 h menos en verano de EE. UU.
-4. ¿Se acepta el plan gratuito de Gemini API para la explicación con IA? (tiene límites diarios y Google
-   puede usar los textos enviados; solo enviaríamos noticias públicas y cifras de mercado).
-5. ¿Repositorio de GitHub privado? (recomendado).
+| Pregunta | Decisión |
+|---|---|
+| Nombre de la app | **Apertura**: dice exactamente lo que predice (la apertura del mercado). |
+| Tamaño del grupo | **2 personas** por ahora (1 admin + 1 miembro). Muy por debajo de todos los límites gratuitos. |
+| Hora de las notificaciones | Ver tabla abajo. |
+| Gemini API (plan gratis) para la explicación | **Aceptado.** Solo se envían noticias públicas y cifras de mercado. |
+| Repositorio de GitHub | **Privado.** |
+
+### Notificaciones
+
+| Aviso | Hora Nueva York (ET) | Hora Lima (nov–mar) | Hora Lima (mar–nov) | Por defecto |
+|---|---|---|---|---|
+| Predicción premarket | 8:50 | 8:50 | 7:50 | Activado |
+| Resultado de la apertura | 9:40 | 9:40 | 8:40 | Activado |
+| Predicción nocturna | 16:45 | 16:45 | 15:45 | Desactivado |
+| Fallo del sistema | al ocurrir | al ocurrir | al ocurrir | Solo admin |
+
+Por qué así: 8:50 ET ya incluye los datos económicos que salen a las 8:30 ET (inflación, empleo) y deja
+40 minutos antes de la apertura para decidir. La nocturna viene desactivada para no recibir dos avisos
+por día; cada usuario puede activarla en Ajustes.

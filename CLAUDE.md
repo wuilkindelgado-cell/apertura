@@ -1,4 +1,4 @@
-# NISHA — instrucciones para Claude
+# Apertura — instrucciones para Claude
 
 - Responder siempre en español.
 - Leer `docs/requerimientos.md` y `docs/arquitectura.md` antes de proponer cambios.
