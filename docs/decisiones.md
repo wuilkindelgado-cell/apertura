@@ -87,3 +87,22 @@ fecha: 2026-12-14
   y se valida midiendo la cobertura real, sin suponer que los retornos tienen forma de campana.
 - **Descartado:** un solo número de variación esperada (da falsa precisión); intervalos con desviación estándar (suponen una distribución normal,
   y los retornos de mercado tienen colas más gruesas).
+## ADR-013: El pipeline escribe por conexión directa a Postgres (`DATABASE_URL`)
+
+- **Estado:** aceptada (2026-12-14)
+- **Por qué:** la carga histórica son decenas de miles de filas; con SQL directo (psycopg 3) se hacen *upserts* en lote
+  (`INSERT ... ON CONFLICT`) en una transacción, y las mismas funciones se prueban contra un Postgres 16 local en Docker y en CI.
+- **Descartado:** escribir por la API REST de Supabase con la *secret key* (más lento en lotes grandes y difícil de probar sin Supabase).
+- **Cuidado:** `DATABASE_URL` da acceso total; solo en `.env` y GitHub Secrets.
+
+## ADR-014: Fuentes de datos de mercado y bonos
+
+- **Estado:** aceptada (2026-12-14), tras probar en vivo cada fuente.
+- **Decisión:** yfinance para precios (diarios y de 1 minuto para el ES), descargando de uno en uno con reintentos;
+  FRED por su CSV público sin clave.
+- **Por qué:** yfinance funcionó; en paralelo falló con `database is locked` (su caché interna). El CSV de FRED respondió con
+  datos desde 1962 sin necesidad de cuenta.
+- **Descartado:** Stooq como respaldo (respondía 404); la clave de FRED API queda opcional.
+- **Spread de crédito:** FRED solo publica ~3 años del spread *high yield* de ICE (BAMLH0A0HYM2) por licencia;
+  para el backtest se añade BAA10Y (Moody's Baa − 10 años), con historia completa.
+- **Riesgo:** yfinance no es oficial. Si falla tras los reintentos, el job queda en `error` en `ejecucion_pipeline` y se avisa al admin.

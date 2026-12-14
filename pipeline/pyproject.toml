@@ -1,0 +1,33 @@
+[project]
+name = "apertura"
+version = "0.1.0"
+description = "Pipeline de datos y modelo de Apertura (predicción de apertura de VOO y futuros ES)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas>=2.2",
+    "yfinance>=0.2.50",
+    "httpx>=0.27",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["apertura"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integracion: necesita Docker con Postgres (se salta si no hay TEST_DATABASE_URL)"]

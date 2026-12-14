@@ -15,3 +15,36 @@ jobs:
       - uses: actions/checkout@v4
       - name: Aplicar migraciones y ejecutar pruebas de RLS
         run: bash supabase/tests/run_tests.sh
+
+  pipeline:
+    name: Pipeline Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Sincronizar dependencias
+        working-directory: pipeline
+        run: uv sync
+      - name: Revisar estilo
+        working-directory: pipeline
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Ejecutar pruebas
+        working-directory: pipeline
+        run: uv run pytest

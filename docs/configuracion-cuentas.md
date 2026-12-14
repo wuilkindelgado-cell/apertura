@@ -26,8 +26,12 @@ La **URL** identifica la dirección del proyecto. La **publishable key** identif
 - [ ] Proyecto creado en una región cercana a EE. UU. este.
 - [ ] Registro público desactivado en Auth.
 - [ ] URL, publishable key y secret key guardadas en `.env` o GitHub Secrets según corresponda.
+- [ ] `DATABASE_URL` guardada: en **Connect** del proyecto copia la cadena de conexión del *Session pooler* (puerto 5432) y reemplaza `[YOUR-PASSWORD]` por la contraseña de la base de datos. Es secreta: da acceso total a la base.
 
-## FRED API
+## FRED API (opcional)
+
+> **No hace falta para la V1.** Apertura descarga las series de FRED como CSV público, sin clave (ver [[decisiones]] ADR-014).
+> Crea la clave solo si algún día el CSV deja de funcionar.
 
 **FRED API** es la interfaz para que un programa consulte series económicas de la Reserva Federal de St. Louis. Apertura la usa para rendimientos de bonos, curva de tasas, balance de la Fed y calendario económico.
 
@@ -101,7 +105,7 @@ Google AI Studio es el sitio de Google para crear y administrar esta clave. La *
 gh secret set SUPABASE_URL
 gh secret set SUPABASE_PUBLISHABLE_KEY
 gh secret set SUPABASE_SECRET_KEY
-gh secret set FRED_API_KEY
+gh secret set DATABASE_URL
 gh secret set GEMINI_API_KEY
 gh secret set VAPID_PUBLIC_KEY
 gh secret set VAPID_PRIVATE_KEY
@@ -120,7 +124,7 @@ El comando `gh` es la herramienta de línea de comandos de GitHub. Si no has ini
 
 Estos valores se consideran públicos y pueden aparecer en la app: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_VAPID_PUBLIC_KEY`. Que sean públicos no elimina la necesidad de configurar correctamente las reglas de acceso de Supabase.
 
-Estos valores son secretos: `SUPABASE_SECRET_KEY`, `FRED_API_KEY`, `GEMINI_API_KEY`, `VAPID_PRIVATE_KEY` y `FIREBASE_SERVICE_ACCOUNT_JSON` (la ruta local y, sobre todo, el contenido del JSON). No los incluyas en el código, capturas, mensajes ni commits. Mantén `.env` ignorado por Git y comparte los secretos solo mediante un gestor de contraseñas o GitHub Secrets. `VAPID_SUBJECT` es un dato de contacto, no una clave; trátalo como público si contiene un correo que puedas compartir.
+Estos valores son secretos: `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `FRED_API_KEY`, `GEMINI_API_KEY`, `VAPID_PRIVATE_KEY` y `FIREBASE_SERVICE_ACCOUNT_JSON` (la ruta local y, sobre todo, el contenido del JSON). No los incluyas en el código, capturas, mensajes ni commits. Mantén `.env` ignorado por Git y comparte los secretos solo mediante un gestor de contraseñas o GitHub Secrets. `VAPID_SUBJECT` es un dato de contacto, no una clave; trátalo como público si contiene un correo que puedas compartir.
 
 - [ ] La app solo contiene variables con prefijo `VITE_` que son públicas.
 - [ ] No hay claves secretas ni archivos JSON de Firebase en el repositorio.
