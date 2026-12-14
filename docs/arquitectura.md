@@ -114,7 +114,7 @@ flowchart LR
 | Móvil | PWA (iOS) · Capacitor (Android) · Web Push + FCM |
 | Explicación IA | Gemini API (plan gratis) + plantilla de respaldo |
 
-El porqué de cada elección y lo que se descartó está en [[decisiones]] (ADR-001 a ADR-014).
+El porqué de cada elección y lo que se descartó está en [[decisiones]] (ADR-001 a ADR-017).
 
 ## 5. Estructura del repositorio (prevista)
 
