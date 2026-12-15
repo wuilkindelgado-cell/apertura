@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react"
-import {
-  BarChart3,
-  CalendarDays,
-  CircleHelp,
-  Home,
-  LineChart,
-  LogOut,
-  Settings,
-} from "lucide-react"
+import { BarChart3, CalendarDays, CircleHelp, Home, LineChart, Settings } from "lucide-react"
 import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Toaster } from "@/components/ui/sonner"
 import {
   Ajustes,
@@ -23,7 +13,6 @@ import {
   Hoy,
   Simulacion,
 } from "@/components/Pantallas"
-import { supabaseAuth, enviarEnlaceMagico, sesionInicial, usaSupabase } from "@/lib/auth"
 import {
   esModoDemo,
   fuenteDatos,
@@ -48,51 +37,6 @@ const navegacion: Array<{ id: Pagina; etiqueta: string; icono: typeof Home }> = 
   { id: "ajustes", etiqueta: "Ajustes", icono: Settings },
 ]
 
-function Login() {
-  const [email, setEmail] = useState("")
-  const [estado, setEstado] = useState<"idle" | "enviando" | "enviado" | "error">("idle")
-  const [error, setError] = useState("")
-  const enviar = async (event: React.FormEvent) => {
-    event.preventDefault()
-    setEstado("enviando")
-    try {
-      await enviarEnlaceMagico(email)
-      setEstado("enviado")
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo enviar el enlace.")
-      setEstado("error")
-    }
-  }
-  return (
-    <main className="login-shell">
-      <div className="brand-mark" aria-hidden="true">
-        ↗
-      </div>
-      <h1>Apertura</h1>
-      <p>Señales transparentes para VOO y futuros ES.</p>
-      <form onSubmit={enviar} className="login-card">
-        <h2>Solo por invitación</h2>
-        <p>Ingresa el correo que recibió la invitación.</p>
-        <Label htmlFor="email">Correo electrónico</Label>
-        <Input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="correo@ejemplo.com"
-        />
-        <Button type="submit" disabled={estado === "enviando"}>
-          {estado === "enviando" ? "Enviando…" : "Enviar enlace mágico"}
-        </Button>
-        {estado === "enviado" && <p className="positive">Revisa tu correo para continuar.</p>}
-        {estado === "error" && <p className="negative">{error}</p>}
-      </form>
-      <p className="legal">No es asesoría financiera.</p>
-    </main>
-  )
-}
 function ActualizacionPwa() {
   const {
     needRefresh: [needRefresh],
@@ -116,21 +60,7 @@ function App() {
   const [estado, setEstado] = useState<EstadoPipeline>()
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState("")
-  const [sesionLista, setSesionLista] = useState(!usaSupabase)
-  const [sesion, setSesion] = useState(false)
   useEffect(() => {
-    if (!supabaseAuth) return
-    void sesionInicial().then((actual) => {
-      setSesion(Boolean(actual))
-      setSesionLista(true)
-    })
-    const { data } = supabaseAuth.auth.onAuthStateChange((_event, actual) =>
-      setSesion(Boolean(actual)),
-    )
-    return () => data.subscription.unsubscribe()
-  }, [])
-  useEffect(() => {
-    if (!sesionLista || (usaSupabase && !sesion)) return
     let vigente = true
     setCargando(true)
     setError("")
@@ -162,9 +92,7 @@ function App() {
     return () => {
       vigente = false
     }
-  }, [pagina, activo, rango, sesion, sesionLista])
-  if (!sesionLista) return <Cargando />
-  if (usaSupabase && !sesion) return <Login />
+  }, [pagina, activo, rango])
   const guardarAvisos = (avisos: AjustesDatos["avisos"]) => {
     void fuenteDatos
       .guardarAjustes?.(avisos)
@@ -202,16 +130,6 @@ function App() {
           <span>↗</span> Apertura
         </a>
         {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
-        {usaSupabase && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Cerrar sesión"
-            onClick={() => void supabaseAuth?.auth.signOut()}
-          >
-            <LogOut size={18} />
-          </Button>
-        )}
       </header>
       <main id="inicio" className="content">
         <div className="asset-selector" role="group" aria-label="Activo">
