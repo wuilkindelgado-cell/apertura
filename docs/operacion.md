@@ -70,7 +70,13 @@ tres alertas de importancia 3 publicadas en las tres horas previas. Se puede for
 Para el análisis con Gemini, configura el secreto `GEMINI_API_KEY` y, opcionalmente, las variables de repositorio
 `GEMINI_MODELO` y `GEMINI_MODELO_RESPALDO`. La primera selecciona el modelo principal y la segunda el de respaldo; si
 no se definen, se usan `gemini-flash-latest` y `gemini-flash-lite-latest`, respectivamente. Ante un 429, un error 5xx o
-un timeout, el job prueba una vez el modelo de respaldo; si ambos fallan, continúa con las reglas gratuitas.
+un timeout, el job prueba una vez el modelo de respaldo; si ambos fallan, espera 10 s y reintenta el principal, y solo
+entonces continúa con las reglas gratuitas.
+
+**Configurado (15-dic-2026):** `GEMINI_MODELO=gemini-3.1-flash-lite` y `GEMINI_MODELO_RESPALDO=gemini-3.5-flash-lite`.
+Se eligieron con una prueba real (5 titulares, 3 rondas, 11 modelos): 3.1-flash-lite respondió 3/3 (~8 s),
+3.5-flash-lite 2/3; los alias `-latest` y los modelos más nuevos daban 503 (saturados) o no respondían. Si vuelven
+a saturarse, repetir la prueba y cambiar las variables en GitHub → Settings → Variables (sin tocar código).
 
 ## Si algo falla
 
