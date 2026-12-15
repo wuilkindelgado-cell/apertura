@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
@@ -13,6 +14,7 @@ import httpx
 
 REGISTRO = logging.getLogger(__name__)
 TAMANO_LOTE = 20
+ESPERA_REINTENTO_S = 10  # si todos los modelos están saturados, se espera y se reintenta el principal
 PATRON_IMPORTANCIA_3 = re.compile(
     r"\b(?:fed|fomc|powell|rate cut|rate hike|interest rate|inflation|cpi|pce|ppi|jobs report|"
     r"payrolls|unemployment|tariff|recession|war|default|shutdown)\b",
@@ -159,7 +161,11 @@ def _respuesta_gemini(cliente: httpx.Client, noticias: list[dict[str, object]]) 
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": ESQUEMA_RESPUESTA},
     }
     ultimo_error: Exception | None = None
-    for modelo in modelos:
+    # La saturación de Google (503) suele durar segundos: tras probar todos, una espera y un último intento.
+    intentos = [*modelos, modelos[0]]
+    for numero, modelo in enumerate(intentos):
+        if numero == len(modelos):
+            time.sleep(ESPERA_REINTENTO_S)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         try:
             respuesta = cliente.post(url, headers={"x-goog-api-key": clave}, json=carga, timeout=60)

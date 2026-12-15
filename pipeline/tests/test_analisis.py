@@ -1,4 +1,5 @@
 import httpx
+import pytest
 
 from apertura.nlp.analisis import _analizar_lote, analisis_por_reglas, traducir_es
 
@@ -11,6 +12,14 @@ NOTICIAS = [
     },
     {"id": 2, "titulo": "Nvidia beats estimates as shares rally", "categoria": "empresas", "fuente": "Yahoo"},
 ]
+
+
+@pytest.fixture(autouse=True)
+def _sin_esperas(monkeypatch):
+    """Las pruebas no esperan de verdad entre reintentos de Gemini."""
+    import apertura.nlp.analisis as analisis
+
+    monkeypatch.setattr(analisis.time, "sleep", lambda _segundos: None)
 
 
 def test_analiza_respuesta_json_de_gemini(monkeypatch) -> None:
@@ -179,3 +188,32 @@ def test_reglas_traducen_titulos_sin_clave_de_gemini(monkeypatch) -> None:
 
     assert resultado[0]["analizada_por"] == "reglas"
     assert resultado[0]["resumen_es"] == "La Fed apunta a recortes"
+
+
+def test_si_todos_estan_saturados_espera_y_reintenta_el_principal(monkeypatch) -> None:
+    import apertura.nlp.analisis as analisis
+
+    monkeypatch.setenv("GEMINI_API_KEY", "prueba")
+    monkeypatch.setenv("GEMINI_MODELO", "principal")
+    monkeypatch.setenv("GEMINI_MODELO_RESPALDO", "respaldo")
+    esperas: list[float] = []
+    monkeypatch.setattr(analisis.time, "sleep", esperas.append)
+    llamadas: list[str] = []
+
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        llamadas.append(solicitud.url.path)
+        if len(llamadas) < 3:
+            return httpx.Response(503)
+        texto = '[{"id": 1, "resumen_es": "R", "impacto": "baja", "importancia": 2, "analisis": "A."}]'
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": texto}]}}]})
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    resultado = _analizar_lote(cliente, [NOTICIAS[0]])
+
+    assert resultado[0]["analizada_por"] == "gemini"
+    assert esperas == [analisis.ESPERA_REINTENTO_S]
+    assert llamadas == [
+        "/v1beta/models/principal:generateContent",
+        "/v1beta/models/respaldo:generateContent",
+        "/v1beta/models/principal:generateContent",
+    ]
