@@ -6,7 +6,7 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => cliente),
 }))
 
-import { crearFuenteDatos, datosEjemplo, datosSupabase } from "."
+import { armarMercados, crearFuenteDatos, datosEjemplo, datosSupabase } from "."
 
 describe("selección de fuente de datos", () => {
   beforeEach(() => vi.clearAllMocks())
@@ -59,12 +59,14 @@ describe("selección de fuente de datos", () => {
       const cadena = {
         select: vi.fn(),
         eq: vi.fn(),
+        in: vi.fn(),
         order: vi.fn(),
         limit: vi.fn(),
         maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
       }
       cadena.select.mockReturnValue(cadena)
       cadena.eq.mockReturnValue(cadena)
+      cadena.in.mockReturnValue(cadena)
       cadena.order.mockReturnValue(cadena)
       cadena.limit.mockReturnValue(cadena)
       return cadena
@@ -83,17 +85,23 @@ describe("selección de fuente de datos", () => {
       modelo: { acierto_backtest: 0.56 },
       serie: { codigo: "VOO" },
     })
-    cliente.from.mockReturnValueOnce(consultaPremarket).mockReturnValueOnce(consultaNocturna)
+    cliente.from
+      .mockReturnValueOnce(consultaPremarket)
+      .mockReturnValueOnce(consultaNocturna)
+      .mockReturnValue(consulta(null))
 
     const datos = await datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO")
 
     expect(datos.aciertoHistorico).toBe(0.87)
     expect(consultaPremarket.select).toHaveBeenCalledWith(
-      "*, serie:serie_id(codigo), modelo:modelo_id(acierto_backtest)",
+      "*, serie:serie_id!inner(codigo), modelo:modelo_id(acierto_backtest)",
     )
 
     cliente.from.mockReset()
-    cliente.from.mockReturnValueOnce(consulta(null)).mockReturnValueOnce(consultaNocturna)
+    cliente.from
+      .mockReturnValueOnce(consulta(null))
+      .mockReturnValueOnce(consultaNocturna)
+      .mockReturnValue(consulta(null))
     await expect(
       datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO"),
     ).resolves.toMatchObject({
@@ -107,5 +115,38 @@ describe("selección de fuente de datos", () => {
     ).resolves.toMatchObject({
       aciertoHistorico: 0,
     })
+  })
+})
+
+describe("mercados globales de Hoy", () => {
+  it("calcula la variación con los dos últimos cierres y el bono en puntos", () => {
+    const mercados = armarMercados(
+      [
+        { codigo: "^N225", cierre: 39214 },
+        { codigo: "^N225", cierre: 38937 },
+        { codigo: "^GDAXI", cierre: 20508 },
+        { codigo: "^GDAXI", cierre: 20508 },
+      ],
+      [4.18, 4.2],
+    )
+    expect(mercados.map((m) => m.nombre)).toEqual(["Nikkei 225", "DAX", "Rend. Tesoro 10a"])
+    // 39214 / 38937 - 1 = 0,7114 %
+    expect(mercados[0].valor).toBe("39,214")
+    expect(mercados[0].variacion).toBeCloseTo(0.7114, 3)
+    expect(mercados[1].variacion).toBe(0)
+    expect(mercados[2]).toMatchObject({ valor: "4.18 %" })
+    expect(mercados[2].variacion).toBeCloseTo(-0.02, 10)
+  })
+
+  it("para los futuros ES usa la captura horaria y la variación de la premarket", () => {
+    const [es] = armarMercados([{ codigo: "ES=F", cierre: 6000 }], [], {
+      precio: 6120.25,
+      variacionPct: 1.16,
+    })
+    expect(es).toEqual({ nombre: "Futuros ES", valor: "6,120.25", variacion: 1.16 })
+  })
+
+  it("omite los mercados sin datos", () => {
+    expect(armarMercados([], [])).toEqual([])
   })
 })
