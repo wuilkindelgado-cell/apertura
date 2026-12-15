@@ -144,9 +144,6 @@ function App() {
         >
           <img src="/apple-touch-icon.png" alt="" /> Apertura
         </a>
-        {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
-      </header>
-      <main id="inicio" className="content">
         <div className="asset-selector" role="group" aria-label="Activo">
           <button
             type="button"
@@ -163,6 +160,9 @@ function App() {
             Futuros ES
           </button>
         </div>
+        {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
+      </header>
+      <main id="inicio" className="content">
         <ErrorPantalla key={clave}>{contenido}</ErrorPantalla>
       </main>
       <nav className="bottom-nav" aria-label="Navegación principal">

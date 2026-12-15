@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts"
 import { AlertTriangle, Check, ExternalLink, Info, X } from "lucide-react"
+import { IconoSimulacion } from "@/components/Iconos"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -44,7 +45,7 @@ const fechaLarga = new Intl.DateTimeFormat("es-PE", {
 function Variacion({ value }: { value: number }) {
   const positiva = value >= 0
   return (
-    <span className={positiva ? "positive" : "negative"}>
+    <span className={`market-change ${positiva ? "positive" : "negative"}`}>
       {positiva ? "+" : ""}
       {numero.format(value)} %
     </span>
@@ -59,25 +60,31 @@ function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: num
   const posicion = (valor: number) => ((valor + limite) / (2 * limite)) * 100
   return (
     <div className="range" aria-label={`Rango esperado de ${bajo} a ${alto} por ciento`}>
-      <div className="range-label">
-        Rango esperado (80 %):{" "}
-        <strong>
-          {conSigno(bajo)} a {conSigno(alto)}
-        </strong>
-      </div>
+      <div className="range-label">Rango esperado (80 %)</div>
       <div className="range-track">
         <span
           style={{ left: `${posicion(bajo)}%`, width: `${posicion(alto) - posicion(bajo)}%` }}
         />
         <i style={{ left: `${posicion(centro)}%` }} />
       </div>
-      <span className="range-center">Centro {conSigno(centro)}</span>
+      <div className="range-meta">
+        <span>{conSigno(bajo)}</span>
+        <span className="range-center">Centro {conSigno(centro)}</span>
+        <span>{conSigno(alto)}</span>
+      </div>
     </div>
   )
 }
 
 export function Hoy({ datos, irAExplicacion }: { datos: HoyDatos; irAExplicacion: () => void }) {
   const p = datos.premarket
+  const signalClass =
+    p.direccion === "alza"
+      ? "signal-alza"
+      : p.direccion === "baja"
+        ? "signal-baja"
+        : "signal-neutral"
+  const arrow = p.direccion === "alza" ? "\u2191" : p.direccion === "baja" ? "\u2193" : "\u2192"
   return (
     <section aria-labelledby="titulo-hoy">
       <h1 id="titulo-hoy">Hoy</h1>
@@ -85,36 +92,49 @@ export function Hoy({ datos, irAExplicacion }: { datos: HoyDatos; irAExplicacion
         {primeraMayuscula(fechaLarga.format(new Date(`${p.fecha}T14:00:00Z`)))} ·{" "}
         {datos.activo === "ES=F" ? "Futuros ES" : "VOO"}
       </p>
-      <Card className="signal-card">
+      <Card className={`signal-card ${signalClass}`}>
         <CardHeader>
           <CardDescription>SEÑAL PREMARKET</CardDescription>
           <CardTitle className="signal-heading">
-            <span>{p.direccion.toUpperCase()}</span>
-            <strong
-              className={
-                p.direccion === "alza" ? "positive" : p.direccion === "baja" ? "negative" : ""
-              }
-            >
-              {porcentaje.format(datos.aciertoHistorico)}
-            </strong>
+            <span className="signal-direction">
+              {p.direccion.toUpperCase()} <i aria-hidden="true">{arrow}</i>
+            </span>
+            <span className="signal-accuracy">
+              <strong
+                className={
+                  p.direccion === "alza" ? "positive" : p.direccion === "baja" ? "negative" : ""
+                }
+              >
+                {porcentaje.format(datos.aciertoHistorico)}
+              </strong>
+              <small>acierto histórico</small>
+            </span>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="method">
             <Info size={15} /> {datos.metodo}
           </p>
-          <p className="historical">
-            Ese porcentaje es el acierto histórico de esta señal en el backtest, no una predicción
-            de la IA.
-          </p>
+          <details className="historical">
+            <summary>¿Qué significa el porcentaje?</summary>
+            <p>
+              Ese porcentaje es el acierto histórico de esta señal en el backtest, no una predicción
+              de la IA.
+            </p>
+          </details>
           <Rango bajo={p.rangoBajoPct} alto={p.rangoAltoPct} centro={p.variacionEsperadaPct} />
           <Badge variant="secondary">Premarket · 8:50 ET</Badge>
         </CardContent>
       </Card>
       <Card className="neutral-card">
         <CardContent>
-          <strong>Señal nocturna: Sin señal</strong>
-          <span> Probabilidad histórica de alza: {porcentaje.format(datos.nocturna.probAlza)}</span>
+          <span className="neutral-dot" aria-hidden="true" />
+          <div>
+            <strong>Señal nocturna: Sin señal</strong>
+            <span>
+              Probabilidad histórica de alza: {porcentaje.format(datos.nocturna.probAlza)}
+            </span>
+          </div>
         </CardContent>
       </Card>
       <div className="section-heading">
@@ -158,6 +178,11 @@ export function Explicacion({ datos }: { datos: ExplicacionDatos }) {
       <h2>Factores principales</h2>
       <Card>
         <CardContent>
+          {datos.factores.length === 0 && (
+            <p className="subtle vacio">
+              Esta señal usa un solo dato: cuánto se movieron los futuros ES durante la noche.
+            </p>
+          )}
           {datos.factores.map((factor) => (
             <div className="factor" key={factor.nombre}>
               <div>
@@ -178,6 +203,9 @@ export function Explicacion({ datos }: { datos: ExplicacionDatos }) {
       <h2>Noticias clave</h2>
       <Card>
         <CardContent>
+          {datos.noticias.length === 0 && (
+            <p className="subtle vacio">Todavía no hay noticias asociadas a esta predicción.</p>
+          )}
           {datos.noticias.map((noticia) => (
             <a className="news" href={noticia.url} key={noticia.titulo}>
               <span>
@@ -279,8 +307,8 @@ export function Calendario({
                   className={`importance i-${evento.importancia}`}
                   aria-label={`${evento.importancia} de 3 de importancia`}
                 >
-                  {Array.from({ length: evento.importancia }, (_, i) => (
-                    <i key={i} />
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <i key={i} className={i < evento.importancia ? "on" : ""} />
                   ))}
                 </div>
                 <div>
@@ -322,31 +350,66 @@ export function Simulacion({ datos }: { datos: SimulacionDatos }) {
           <CardTitle>Cartera vs. comprar y mantener</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="chart" role="img" aria-label="Gráfico de evolución de la cartera">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={datos.evolucion}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="fecha" />
-                <YAxis width={45} />
-                <Tooltip formatter={(v) => moneda.format(Number(v))} />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="cartera"
-                  name="Cartera"
-                  stroke="#0f766e"
-                  fill="#99f6e4"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="mantener"
-                  name="Comprar y mantener"
-                  stroke="#64748b"
-                  fill="#cbd5e1"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {datos.evolucion.length < 2 ? (
+            <div className="chart-empty" role="status">
+              <IconoSimulacion size={36} />
+              <p>La gráfica aparece después de la primera operación simulada.</p>
+            </div>
+          ) : (
+            <div className="chart" role="img" aria-label="Gráfico de evolución de la cartera">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={datos.evolucion}>
+                  <defs>
+                    <linearGradient id="carteraGradient" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="#34c759" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#34c759" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="mantenerGradient" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="#8e8e93" stopOpacity={0.12} />
+                      <stop offset="100%" stopColor="#8e8e93" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="rgba(128,128,128,.2)" />
+                  <XAxis
+                    dataKey="fecha"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#8e8e93", fontSize: 11 }}
+                  />
+                  <YAxis
+                    width={45}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#8e8e93", fontSize: 11 }}
+                  />
+                  <Tooltip
+                    formatter={(v) => moneda.format(Number(v))}
+                    contentStyle={{
+                      background: "var(--fondo-tarjeta)",
+                      border: "none",
+                      borderRadius: 10,
+                      boxShadow: "0 4px 12px rgb(0 0 0 / 18%)",
+                    }}
+                  />
+                  <Legend />
+                  <Area
+                    type="monotone"
+                    dataKey="cartera"
+                    name="Cartera"
+                    stroke="#34c759"
+                    fill="url(#carteraGradient)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="mantener"
+                    name="Comprar y mantener"
+                    stroke="#8e8e93"
+                    fill="url(#mantenerGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
       </Card>
       <h2>Operaciones</h2>
