@@ -3,6 +3,7 @@ import { BarChart3, CalendarDays, CircleHelp, Home, LineChart, Settings } from "
 import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
+import { ErrorPantalla } from "@/components/ErrorPantalla"
 import {
   Ajustes,
   Calendario,
@@ -56,43 +57,45 @@ function App() {
   const [pagina, setPagina] = useState<Pagina>("hoy")
   const [activo, setActivo] = useState<Activo>("VOO")
   const [rango, setRango] = useState<"hoy" | "semana">("hoy")
-  const [datos, setDatos] = useState<unknown>(null)
+  // Los datos se guardan junto con la clave (pantalla + activo + rango) que los pidió: así una pantalla nunca se
+  // dibuja con los datos de otra durante el cambio de pestaña, que es lo que dejaba la app en blanco.
+  const clave = `${pagina}|${activo}|${rango}`
+  const [carga, setCarga] = useState<{ clave: string; datos?: unknown; error?: string }>()
   const [estado, setEstado] = useState<EstadoPipeline>()
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState("")
   useEffect(() => {
     let vigente = true
-    setCargando(true)
-    setError("")
-    const cargar = async () => {
-      try {
-        if (pagina === "hoy") setDatos(await fuenteDatos.hoy(activo))
-        if (pagina === "explicacion") {
-          const hoy = await fuenteDatos.hoy(activo)
-          setDatos(await fuenteDatos.explicacion(hoy.premarket.id))
-        }
-        if (pagina === "historial") setDatos(await fuenteDatos.historial(activo))
-        if (pagina === "calendario") setDatos(await fuenteDatos.calendario(rango))
-        if (pagina === "simulacion") setDatos(await fuenteDatos.simulacion(activo))
-        if (pagina === "ajustes") {
-          const [ajustes, pipeline] = await Promise.all([
-            fuenteDatos.ajustes(),
-            fuenteDatos.estadoPipeline(),
-          ])
-          setDatos(ajustes)
-          setEstado(pipeline)
-        }
-      } catch (cause) {
-        if (vigente) setError(cause instanceof Error ? cause.message : "Error inesperado")
-      } finally {
-        if (vigente) setCargando(false)
+    const cargar = async (): Promise<unknown> => {
+      if (pagina === "hoy") return fuenteDatos.hoy(activo)
+      if (pagina === "explicacion") {
+        const hoy = await fuenteDatos.hoy(activo)
+        return fuenteDatos.explicacion(hoy.premarket.id)
       }
+      if (pagina === "historial") return fuenteDatos.historial(activo)
+      if (pagina === "calendario") return fuenteDatos.calendario(rango)
+      if (pagina === "simulacion") return fuenteDatos.simulacion(activo)
+      const [ajustes, pipeline] = await Promise.all([
+        fuenteDatos.ajustes(),
+        fuenteDatos.estadoPipeline(),
+      ])
+      if (vigente) setEstado(pipeline)
+      return ajustes
     }
-    void cargar()
+    cargar()
+      .then((datos) => {
+        if (vigente) setCarga({ clave, datos })
+      })
+      .catch((cause: unknown) => {
+        if (vigente)
+          setCarga({ clave, error: cause instanceof Error ? cause.message : "Error inesperado" })
+      })
     return () => {
       vigente = false
     }
-  }, [pagina, activo, rango])
+  }, [clave, pagina, activo, rango])
+  const cargando = carga?.clave !== clave
+  const datos = cargando ? undefined : carga?.datos
+  const error = cargando ? "" : (carga?.error ?? "")
+  const setError = (mensaje: string) => setCarga({ clave, datos, error: mensaje })
   const guardarAvisos = (avisos: AjustesDatos["avisos"]) => {
     void fuenteDatos
       .guardarAjustes?.(avisos)
@@ -148,7 +151,7 @@ function App() {
             Futuros ES
           </button>
         </div>
-        {contenido}
+        <ErrorPantalla key={clave}>{contenido}</ErrorPantalla>
       </main>
       <nav className="bottom-nav" aria-label="Navegación principal">
         {navegacion.map(({ id, etiqueta, icono: Icono }) => (
