@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react"
-import { BarChart3, CalendarDays, CircleHelp, Home, LineChart, Settings } from "lucide-react"
+import {
+  IconoAjustes,
+  IconoCalendario,
+  IconoExplicacion,
+  IconoHistorial,
+  IconoHoy,
+  IconoSimulacion,
+  type IconoProps,
+} from "@/components/Iconos"
 import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
@@ -29,13 +37,17 @@ import {
 import "./App.css"
 
 type Pagina = "hoy" | "explicacion" | "historial" | "calendario" | "simulacion" | "ajustes"
-const navegacion: Array<{ id: Pagina; etiqueta: string; icono: typeof Home }> = [
-  { id: "hoy", etiqueta: "Hoy", icono: Home },
-  { id: "explicacion", etiqueta: "Explicación", icono: CircleHelp },
-  { id: "historial", etiqueta: "Historial", icono: BarChart3 },
-  { id: "calendario", etiqueta: "Calendario", icono: CalendarDays },
-  { id: "simulacion", etiqueta: "Simulación", icono: LineChart },
-  { id: "ajustes", etiqueta: "Ajustes", icono: Settings },
+const navegacion: Array<{
+  id: Pagina
+  etiqueta: string
+  icono: (props: IconoProps) => React.ReactElement
+}> = [
+  { id: "hoy", etiqueta: "Hoy", icono: IconoHoy },
+  { id: "explicacion", etiqueta: "Explicación", icono: IconoExplicacion },
+  { id: "historial", etiqueta: "Historial", icono: IconoHistorial },
+  { id: "calendario", etiqueta: "Calendario", icono: IconoCalendario },
+  { id: "simulacion", etiqueta: "Simulación", icono: IconoSimulacion },
+  { id: "ajustes", etiqueta: "Ajustes", icono: IconoAjustes },
 ]
 
 function ActualizacionPwa() {
@@ -130,7 +142,7 @@ function App() {
             setPagina("hoy")
           }}
         >
-          <span>↗</span> Apertura
+          <img src="/apple-touch-icon.png" alt="" /> Apertura
         </a>
         {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
       </header>
@@ -161,7 +173,7 @@ function App() {
             className={pagina === id ? "active" : ""}
             onClick={() => setPagina(id)}
           >
-            <Icono size={18} />
+            <Icono size={26} activo={pagina === id} />
             <span>{etiqueta}</span>
           </button>
         ))}
