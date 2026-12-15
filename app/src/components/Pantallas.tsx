@@ -36,6 +36,7 @@ import type {
   HistorialDatos,
   HoyDatos,
   NoticiaDatos,
+  PrecioEnVivo,
   RangoDia,
   SimulacionDatos,
 } from "@/lib/datos"
@@ -64,6 +65,11 @@ const moneda = new Intl.NumberFormat("es-PE", {
   currency: "USD",
   maximumFractionDigits: 0,
 })
+const numeroCompacto = new Intl.NumberFormat("es-PE", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+})
+const monedaCompacta = { format: (valor: number) => "$" + numeroCompacto.format(valor) }
 const monedaDos = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "USD",
@@ -93,7 +99,57 @@ function Variacion({ value }: { value: number }) {
 }
 
 function conSigno(valor: number) {
-  return (valor > 0 ? "+" : "") + numero.format(valor) + " %"
+  return formatearVariacion(valor)
+}
+
+/** Evita que un valor ya firmado se muestre como "+ −0,12 %". */
+export function formatearVariacion(valor: number) {
+  const signo = valor > 0 ? "+" : valor < 0 ? "−" : ""
+  return `${signo}${numero.format(Math.abs(valor))} %`
+}
+
+export function valorPorcentaje(texto: string) {
+  const limpio = texto
+    .replaceAll("−", "-")
+    .replace(/[^\d,.-]/g, "")
+    .replace(",", ".")
+  return Number(limpio) || 0
+}
+
+function partesNuevaYork(ahora: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(ahora)
+}
+
+function parteNuevaYork(ahora: Date, tipo: string) {
+  return partesNuevaYork(ahora).find((parte) => parte.type === tipo)?.value ?? ""
+}
+
+export function claveDiaNuevaYork(fecha: Date | string) {
+  const valor = new Date(fecha)
+  return `${parteNuevaYork(valor, "year")}-${parteNuevaYork(valor, "month")}-${parteNuevaYork(valor, "day")}`
+}
+
+/** Horario regular NYSE en zona Nueva York; el pipeline ya descarta sus feriados. */
+export function mercadoAbiertoNuevaYork(ahora: Date) {
+  const semana = parteNuevaYork(ahora, "weekday")
+  const minutos =
+    Number(parteNuevaYork(ahora, "hour")) * 60 + Number(parteNuevaYork(ahora, "minute"))
+  return !["Sat", "Sun"].includes(semana) && minutos >= 9 * 60 + 30 && minutos < 16 * 60
+}
+
+export function esPrecioEnVivoVisible(capturadoEn: string, ahora = new Date()) {
+  const captura = new Date(capturadoEn)
+  if (claveDiaNuevaYork(captura) !== claveDiaNuevaYork(ahora)) return false
+  return mercadoAbiertoNuevaYork(ahora) || ahora.getTime() - captura.getTime() <= 30 * 60_000
 }
 
 function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: number }) {
@@ -116,13 +172,25 @@ function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: num
   )
 }
 
-function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }) {
+function TarjetaRangoDia({
+  rango,
+  futuro,
+  precioActual,
+}: {
+  rango: RangoDia
+  futuro: boolean
+  precioActual?: number
+}) {
   const [mensajeAlerta, setMensajeAlerta] = useState("")
   const amplitud = Math.max(rango.precioAlto - rango.precioBajo, Number.EPSILON)
   const referencia = Math.min(
     100,
     Math.max(0, ((rango.precioReferencia - rango.precioBajo) / amplitud) * 100),
   )
+  const precio =
+    precioActual === undefined
+      ? undefined
+      : Math.min(100, Math.max(0, ((precioActual - rango.precioBajo) / amplitud) * 100))
   return (
     <Card className="day-range-card">
       <CardHeader>
@@ -136,6 +204,9 @@ function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }
         <p className="subtle">Movimiento típico: ±{numero.format(rango.rangoEsperadoPct / 2)} %</p>
         <div className="day-range-bar" role="img" aria-label="Rango estimado de VOO">
           <span className="day-range-reference" style={{ left: `${referencia}%` }} />
+          {precio !== undefined && (
+            <span className="day-range-current" style={{ left: `${precio}%` }} />
+          )}
         </div>
         <div className="day-range-labels">
           <span>{monedaDos.format(rango.precioBajo)}</span>
@@ -175,6 +246,71 @@ function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }
         )}
         <small className="fine-print">
           Basado en la volatilidad reciente y el VIX. No es una recomendación de inversión.
+        </small>
+      </CardContent>
+    </Card>
+  )
+}
+
+function TarjetaEnVivo({
+  datos,
+  senal,
+  rango,
+  ahora,
+}: {
+  datos: PrecioEnVivo
+  senal: HoyDatos["premarket"]
+  rango?: RangoDia
+  ahora: Date
+}) {
+  const abierto = mercadoAbiertoNuevaYork(ahora)
+  const variacionCierre =
+    datos.cierreAnterior && datos.cierreAnterior > 0
+      ? (datos.precio / datos.cierreAnterior - 1) * 100
+      : undefined
+  const variacionApertura =
+    datos.aperturaHoy && datos.aperturaHoy > 0
+      ? (datos.precio / datos.aperturaHoy - 1) * 100
+      : undefined
+  const aperturaReal =
+    datos.aperturaHoy && datos.cierreAnterior && datos.cierreAnterior > 0
+      ? (datos.aperturaHoy / datos.cierreAnterior - 1) * 100
+      : undefined
+  const evaluada = senal.direccion !== "neutral" && aperturaReal !== undefined
+  const acerto =
+    evaluada &&
+    ((senal.direccion === "alza" && aperturaReal >= 0) ||
+      (senal.direccion === "baja" && aperturaReal < 0))
+  const minutos = Math.max(
+    0,
+    Math.floor((ahora.getTime() - new Date(datos.capturadoEn).getTime()) / 60_000),
+  )
+  return (
+    <Card className="live-card">
+      <CardHeader>
+        <CardTitle>{abierto ? "En vivo" : "Cierre de hoy"}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <strong className="live-price">VOO ahora: {monedaDos.format(datos.precio)}</strong>
+        {variacionCierre !== undefined && (
+          <p className={variacionCierre >= 0 ? "positive" : "negative"}>
+            {formatearVariacion(variacionCierre)} desde el cierre anterior
+          </p>
+        )}
+        {variacionApertura !== undefined && (
+          <p className="subtle">Desde la apertura: {formatearVariacion(variacionApertura)}</p>
+        )}
+        {evaluada && (
+          <p className="live-signal">
+            La señal dijo {senal.direccion === "alza" ? "SUBE" : "BAJA"} · abrió{" "}
+            {formatearVariacion(aperturaReal!)} {acerto ? "✓" : "✗"}
+          </p>
+        )}
+        {rango && datos.precio <= rango.precioCompra && (
+          <Badge className="live-buy">Ya está en el precio para comprar barato</Badge>
+        )}
+        <small className="fine-print">
+          Actualizado hace {Math.max(1, minutos)} min · se refresca cada 10 min
         </small>
       </CardContent>
     </Card>
@@ -284,6 +420,12 @@ export function Hoy({
     !!datos.rango &&
     claveDiaNuevaYork(datos.rango.fecha + "T12:00:00Z") >
       claveDiaNuevaYork(new Date(ahora).toISOString())
+  const enVivo =
+    datos.activo === "VOO" &&
+    datos.enVivo &&
+    esPrecioEnVivoVisible(datos.enVivo.capturadoEn, new Date(ahora))
+      ? datos.enVivo
+      : undefined
 
   return (
     <section aria-labelledby="titulo-hoy">
@@ -390,7 +532,12 @@ export function Hoy({
           </p>
         </CardContent>
       </Card>
-      {datos.rango && <TarjetaRangoDia rango={datos.rango} futuro={rangoEsFuturo} />}
+      {enVivo && (
+        <TarjetaEnVivo datos={enVivo} senal={p} rango={datos.rango} ahora={new Date(ahora)} />
+      )}
+      {datos.rango && (
+        <TarjetaRangoDia rango={datos.rango} futuro={rangoEsFuturo} precioActual={enVivo?.precio} />
+      )}
       <div className="section-heading">
         <h2>Lo que está pasando</h2>
       </div>
@@ -487,8 +634,12 @@ export function Resultados({
 }) {
   const total =
     historial.metricas.find((metrica) => metrica.etiqueta === "Total") ?? historial.metricas.at(-1)
-  const dias = total?.dias ?? historial.dias.length
-  const aciertos = Math.round((total?.acierto ?? 0) * dias)
+  const evaluados = historial.dias.filter((dia) => dia.acerto !== null)
+  const sinSenal = historial.dias.length - evaluados.length
+  const dias = total?.dias ?? evaluados.length
+  const tasaAcierto =
+    total?.acierto ?? (dias ? evaluados.filter((dia) => dia.acerto).length / dias : 0)
+  const aciertos = Math.round(tasaAcierto * dias)
   const siempreSube = historial.lineasBase.find((linea) => /siempre.*alza/i.test(linea.nombre))
   const senal = historial.lineasBase.find((linea) => /señal/i.test(linea.nombre))
   const corto =
@@ -504,8 +655,8 @@ export function Resultados({
         <CardContent>
           <div className="results-head">
             <Anillo
-              valor={total?.acierto ?? 0}
-              etiqueta={`Acierto real ${Math.round((total?.acierto ?? 0) * 100)} %`}
+              valor={tasaAcierto}
+              etiqueta={`Acierto real ${Math.round(tasaAcierto * 100)} %`}
             />
             <div>
               <strong>
@@ -514,6 +665,11 @@ export function Resultados({
               <span className="subtle">Comparado con la apertura real de cada día.</span>
             </div>
           </div>
+          {sinSenal > 0 && (
+            <p className="fine-print">
+              {`(${sinSenal} ${sinSenal === 1 ? "día sin señal no cuenta" : "días sin señal no cuentan"})`}
+            </p>
+          )}
           {dias < 20 && (
             <p className="fine-print">
               Todavía hay pocos días: el número se irá haciendo más confiable.
@@ -546,7 +702,9 @@ export function Resultados({
             <p className="subtle vacio">Aún no hay días cerrados.</p>
           ) : (
             historial.dias.map((dia) => {
-              const abrio = dia.resultado.startsWith("-") ? dia.resultado : `+${dia.resultado}`
+              const resultado = valorPorcentaje(dia.resultado)
+              const abrio = formatearVariacion(resultado)
+              const evaluada = dia.acerto !== null
               return (
                 <div className="day-row" key={dia.fecha}>
                   <span className="day-date">
@@ -555,14 +713,16 @@ export function Resultados({
                   <span className="day-said">
                     Dijo <b>{DIRECCION_SIMPLE[dia.direccion.toLowerCase()] ?? dia.direccion}</b>
                   </span>
-                  <span className={"day-open " + (abrio.startsWith("-") ? "negative" : "positive")}>
+                  <span className={"day-open " + (resultado < 0 ? "negative" : "positive")}>
                     {abrio}
                   </span>
                   <span
-                    className={"day-check " + (dia.acerto ? "ok" : "ko")}
-                    aria-label={dia.acerto ? "Acertó" : "Falló"}
+                    className={"day-check " + (!evaluada ? "neutral" : dia.acerto ? "ok" : "ko")}
+                    aria-label={
+                      !evaluada ? "Sin señal: no se evalúa" : dia.acerto ? "Acertó" : "Falló"
+                    }
                   >
-                    {dia.acerto ? "✓" : "✗"}
+                    {!evaluada ? "—" : dia.acerto ? "✓" : "✗"}
                   </span>
                 </div>
               )
@@ -611,10 +771,15 @@ export function Resultados({
                         tick={{ fill: "#8e8e93", fontSize: 11 }}
                       />
                       <YAxis
-                        width={45}
+                        domain={([minimo, maximo]) => [
+                          Number(minimo) * 0.99,
+                          Number(maximo) * 1.01,
+                        ]}
+                        width={52}
                         axisLine={false}
                         tickLine={false}
                         tick={{ fill: "#8e8e93", fontSize: 11 }}
+                        tickFormatter={(valor) => monedaCompacta.format(Number(valor))}
                       />
                       <Tooltip
                         formatter={(valor) => moneda.format(Number(valor))}
@@ -664,17 +829,6 @@ export function Resultados({
       </Card>
     </section>
   )
-}
-
-function claveDiaNuevaYork(fecha: string) {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: "America/New_York",
-  }).formatToParts(new Date(fecha))
-  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? ""
-  return `${valor("year")}-${valor("month")}-${valor("day")}`
 }
 
 function etiquetaAgenda(fecha: string) {

@@ -80,8 +80,22 @@ function App() {
   })
   const [activo, setActivo] = useState<Activo>("VOO")
   const [rango, setRango] = useState<"hoy" | "semana">("hoy")
-  const clave = [pagina, activo, rango].join("|")
+  const [recargaHoy, setRecargaHoy] = useState(0)
+  const clave = [pagina, activo, rango, recargaHoy].join("|")
   const [carga, setCarga] = useState<{ clave: string; datos?: unknown; error?: string }>()
+
+  useEffect(() => {
+    if (pagina !== "hoy") return
+    const recargar = () => {
+      if (document.visibilityState === "visible") setRecargaHoy((valor) => valor + 1)
+    }
+    const intervalo = window.setInterval(recargar, 2 * 60_000)
+    document.addEventListener("visibilitychange", recargar)
+    return () => {
+      window.clearInterval(intervalo)
+      document.removeEventListener("visibilitychange", recargar)
+    }
+  }, [pagina])
 
   useEffect(() => {
     let vigente = true

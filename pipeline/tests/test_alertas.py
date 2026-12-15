@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from apertura.alertas import mercado_abierto, revisar_alertas
+from apertura.alertas import guardar_precio_actual, mercado_abierto, precio_actual_voo, revisar_alertas
 
 
 class CursorFalso:
@@ -113,6 +113,39 @@ def test_mercado_abierto_respeta_dia_y_horario(ahora) -> None:
     assert mercado_abierto(ahora)
     assert not mercado_abierto(datetime(2026, 12, 15, 14, 29, tzinfo=UTC))
     assert not mercado_abierto(datetime(2026, 12, 19, 15, 0, tzinfo=UTC))  # sábado ET
+
+
+def test_precio_actual_conserva_la_hora_de_la_ultima_barra(monkeypatch) -> None:
+    import pandas as pd
+
+    barras = pd.DataFrame(
+        {"Close": [600.0, 601.25]},
+        index=pd.to_datetime(["2026-12-15T14:58:00Z", "2026-12-15T14:59:00Z"]),
+    )
+    monkeypatch.setattr("apertura.alertas.yf.download", lambda *_args, **_kwargs: barras)
+
+    precio, capturado_en = precio_actual_voo()
+
+    assert precio == 601.25
+    assert capturado_en == datetime(2026, 12, 15, 14, 59, tzinfo=UTC)
+
+
+def test_guardar_precio_actual_no_interrumpe_si_no_existe_serie(monkeypatch, caplog) -> None:
+    monkeypatch.setattr("apertura.alertas.mapa_series", lambda _conn: {})
+
+    assert not guardar_precio_actual(object(), 601.25, datetime(2026, 12, 15, 14, 59, tzinfo=UTC))
+    assert "no existe la serie VOO" in caplog.text
+
+
+def test_guardar_precio_actual_no_interrumpe_si_falla_la_base(monkeypatch, caplog) -> None:
+    monkeypatch.setattr("apertura.alertas.mapa_series", lambda _conn: {"VOO": 7})
+    monkeypatch.setattr(
+        "apertura.alertas.insertar_precio_puntual",
+        lambda *_args: (_ for _ in ()).throw(RuntimeError("base caída")),
+    )
+
+    assert not guardar_precio_actual(object(), 601.25, datetime(2026, 12, 15, 14, 59, tzinfo=UTC))
+    assert "No se pudo guardar el precio puntual" in caplog.text
 
 
 @pytest.mark.integracion

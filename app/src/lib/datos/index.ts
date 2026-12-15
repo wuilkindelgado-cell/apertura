@@ -38,6 +38,13 @@ export interface RangoDia {
   multiplicadorEvento: number
 }
 
+export interface PrecioEnVivo {
+  precio: number
+  capturadoEn: string
+  cierreAnterior?: number
+  aperturaHoy?: number
+}
+
 export interface HoyDatos {
   activo: Activo
   premarket: Prediccion
@@ -45,6 +52,7 @@ export interface HoyDatos {
   metodo: string
   aciertoHistorico: number
   rango?: RangoDia
+  enVivo?: PrecioEnVivo
   mercados: Array<{ nombre: string; valor: string; variacion: number }>
 }
 
@@ -61,7 +69,7 @@ export interface HistorialDatos {
     fecha: string
     direccion: string
     resultado: string
-    acerto: boolean
+    acerto: boolean | null
     dentroRango: boolean
   }>
 }
@@ -181,6 +189,15 @@ export const datosEjemplo: FuenteDatos = {
       metodo: "Señal: futuros ES (variación nocturna)",
       aciertoHistorico: 0.85,
       rango: activo === "VOO" ? rangoEjemplo : undefined,
+      enVivo:
+        activo === "VOO"
+          ? {
+              precio: 612.9,
+              capturadoEn: new Date(Date.now() - 8 * 60_000).toISOString(),
+              cierreAnterior: 609.61,
+              aperturaHoy: 612.4,
+            }
+          : undefined,
       mercados: [
         { nombre: "Futuros ES", valor: "6,120.25", variacion: 0.31 },
         { nombre: "Euro Stoxx 50", valor: "5,154", variacion: 0.22 },
@@ -220,7 +237,7 @@ export const datosEjemplo: FuenteDatos = {
       metricas: [
         { etiqueta: "7 días", acierto: 0.86, rango: 0.86 },
         { etiqueta: "30 días", acierto: 0.8, rango: 0.83 },
-        { etiqueta: "Total", acierto: 0.825, rango: 0.868 },
+        { etiqueta: "Total", acierto: 2 / 3, rango: 0.868, dias: 3 },
       ],
       lineasBase: [
         { nombre: "Señal de futuros ES", acierto: 0.85 },
@@ -253,7 +270,7 @@ export const datosEjemplo: FuenteDatos = {
           fecha: "2026-12-08",
           direccion: "Neutral",
           resultado: "+0,05 %",
-          acerto: false,
+          acerto: null,
           dentroRango: true,
         },
       ],
@@ -502,18 +519,24 @@ export function resumirHistorial(
     fecha: String(f.fecha),
     direccion: String(f.direccion),
     resultado: `${numero(f.variacion_pct).toFixed(2)} %`,
-    acerto: Boolean(f.acerto),
+    acerto:
+      String(f.direccion).toLowerCase() === "neutral" || f.acerto === null
+        ? null
+        : Boolean(f.acerto),
     dentroRango: Boolean(f.dentro_rango),
   }))
-  const tasa = (lista: typeof dias, campo: "acerto" | "dentroRango") =>
-    lista.length ? lista.filter((d) => d[campo]).length / lista.length : 0
+  const tasa = (lista: typeof dias, campo: "acerto" | "dentroRango") => {
+    const evaluables = campo === "acerto" ? lista.filter((d) => d.acerto !== null) : lista
+    return evaluables.length ? evaluables.filter((d) => d[campo]).length / evaluables.length : 0
+  }
   const ventana = (etiqueta: string, n?: number) => {
     const lista = n ? dias.slice(0, n) : dias
+    const evaluados = lista.filter((dia) => dia.acerto !== null)
     return {
       etiqueta,
       acierto: tasa(lista, "acerto"),
       rango: tasa(lista, "dentroRango"),
-      dias: lista.length,
+      dias: evaluados.length,
     }
   }
   return {
@@ -598,6 +621,37 @@ export function datosSupabase(
     const fila = filas.find((valor) => valor.momento === "premarket") ?? filas[0]
     return fila ? aRangoDia(fila) : undefined
   }
+  const obtenerEnVivo = async (): Promise<PrecioEnVivo | undefined> => {
+    const [puntual, diarios] = await Promise.all([
+      supabase
+        .from("precio_puntual")
+        .select("precio, capturado_en, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", "VOO")
+        .order("capturado_en", { ascending: false })
+        .limit(1),
+      supabase
+        .from("precio_diario")
+        .select("fecha, apertura, cierre, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", "VOO")
+        .order("fecha", { ascending: false })
+        .limit(3),
+    ])
+    if (puntual.error) throw puntual.error
+    if (diarios.error) throw diarios.error
+    const captura = ((puntual.data ?? []) as unknown as Fila[])[0]
+    if (!captura) return undefined
+    const fechaCaptura = fechaNuevaYork(String(captura.capturado_en))
+    const filas = (diarios.data ?? []) as unknown as Fila[]
+    const hoy = filas.find((fila) => String(fila.fecha) === fechaCaptura)
+    const anterior = filas.find((fila) => String(fila.fecha) < fechaCaptura)
+    return {
+      precio: numero(captura.precio),
+      capturadoEn: String(captura.capturado_en),
+      cierreAnterior: anterior ? numero(anterior.cierre) : undefined,
+      aperturaHoy:
+        hoy?.apertura === null || hoy?.apertura === undefined ? undefined : numero(hoy.apertura),
+    }
+  }
   return {
     async hoy(activo) {
       const [preFila, nocheFila] = await Promise.all([
@@ -605,11 +659,12 @@ export function datosSupabase(
         obtenerPrediccion(activo, "nocturna"),
       ])
       const senal = preFila ?? nocheFila
-      const [mercados, rango] = await Promise.all([
+      const [mercados, rango, enVivo] = await Promise.all([
         obtenerMercados(preFila),
         activo === "VOO" && senal
           ? obtenerRango(String(senal.fecha_objetivo))
           : Promise.resolve(undefined),
+        activo === "VOO" ? obtenerEnVivo() : Promise.resolve(undefined),
       ])
       return {
         activo,
@@ -618,6 +673,7 @@ export function datosSupabase(
         metodo: "Señal: futuros ES (variación nocturna)",
         aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
         rango,
+        enVivo,
         mercados,
       }
     },
@@ -796,6 +852,17 @@ export function datosSupabase(
       localStorage.setItem(CLAVE_AVISOS, JSON.stringify(avisos))
     },
   }
+}
+
+function fechaNuevaYork(fecha: string) {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(fecha))
+  const parte = (tipo: string) => partes.find((valor) => valor.type === tipo)?.value ?? ""
+  return `${parte("year")}-${parte("month")}-${parte("day")}`
 }
 
 const CLAVE_AVISOS = "apertura.avisos"
