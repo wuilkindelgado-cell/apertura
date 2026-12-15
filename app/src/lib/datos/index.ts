@@ -1,5 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
+const urlSupabase = import.meta.env.VITE_SUPABASE_URL
+const claveSupabase = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+/** Cliente compartido por la lectura de datos y los avisos de este dispositivo. */
+export const clienteSupabase: SupabaseClient | undefined =
+  urlSupabase && claveSupabase ? createClient(urlSupabase, claveSupabase) : undefined
+
 export type Activo = "VOO" | "ES=F"
 export type Momento = "nocturna" | "premarket"
 
@@ -64,7 +70,20 @@ export interface SimulacionDatos {
 
 export interface AjustesDatos {
   rol: "admin" | "miembro"
-  avisos: { premarket: boolean; resultado: boolean; nocturna: boolean }
+  avisos: { noticias: boolean; premarket: boolean; resultado: boolean; nocturna: boolean }
+}
+
+export interface NoticiaDatos {
+  id: number
+  titulo: string
+  resumen?: string
+  url: string
+  fuente: string
+  publicadaEn: string
+  categoria?: "fed" | "politica" | "macro" | "empresas" | "global"
+  impacto?: "sube" | "baja" | "neutral"
+  importancia?: 1 | 2 | 3
+  analisis?: string
 }
 
 export interface EstadoPipeline {
@@ -88,6 +107,7 @@ export interface FuenteDatos {
   explicacion(prediccionId: number): Promise<ExplicacionDatos>
   historial(activo: Activo): Promise<HistorialDatos>
   calendario(rango: "hoy" | "semana"): Promise<EventoEconomico[]>
+  noticias(): Promise<NoticiaDatos[]>
   simulacion(activo: Activo): Promise<SimulacionDatos>
   ajustes(): Promise<AjustesDatos>
   estadoPipeline(): Promise<EstadoPipeline>
@@ -244,6 +264,68 @@ export const datosEjemplo: FuenteDatos = {
     ]
     return rango === "hoy" ? eventos.slice(0, 2) : eventos
   },
+  async noticias() {
+    const ahora = Date.now()
+    return [
+      {
+        id: 1,
+        titulo: "Inflation data surprises markets",
+        resumen: "La inflación fue menor a lo esperado y los mercados reaccionan con optimismo.",
+        url: "https://www.reuters.com/markets/",
+        fuente: "Reuters",
+        publicadaEn: new Date(ahora - 35 * 60_000).toISOString(),
+        categoria: "macro",
+        impacto: "sube",
+        importancia: 3,
+        analisis: "Una menor inflación puede hacer más probable que bajen las tasas de interés.",
+      },
+      {
+        id: 2,
+        titulo: "Oil prices jump after supply concerns",
+        url: "https://www.bloomberg.com/markets",
+        fuente: "Bloomberg",
+        publicadaEn: new Date(ahora - 3 * 60 * 60_000).toISOString(),
+        categoria: "global",
+        impacto: "baja",
+        importancia: 3,
+        analisis: "El petróleo más caro puede aumentar los costos de las empresas y la inflación.",
+      },
+      {
+        id: 3,
+        titulo: "Las empresas tecnológicas presentan resultados mixtos",
+        resumen: "Varias empresas tecnológicas reportaron ventas desiguales este trimestre.",
+        url: "https://www.cnbc.com/markets/",
+        fuente: "CNBC",
+        publicadaEn: new Date(ahora - 8 * 60 * 60_000).toISOString(),
+        categoria: "empresas",
+        impacto: "neutral",
+        importancia: 2,
+      },
+      {
+        id: 4,
+        titulo: "Fed officials signal patience on rates",
+        url: "https://www.wsj.com/news/markets",
+        fuente: "The Wall Street Journal",
+        publicadaEn: new Date(ahora - 31 * 60 * 60_000).toISOString(),
+        categoria: "fed",
+        impacto: "neutral",
+        importancia: 2,
+        analisis:
+          "El mercado seguirá atento a los próximos datos antes de esperar cambios en las tasas.",
+      },
+      {
+        id: 5,
+        titulo: "Congreso avanza con acuerdo presupuestario",
+        resumen: "El acuerdo reduce por ahora la incertidumbre política en Estados Unidos.",
+        url: "https://apnews.com/hub/business",
+        fuente: "AP",
+        publicadaEn: new Date(ahora - 53 * 60 * 60_000).toISOString(),
+        categoria: "politica",
+        impacto: "sube",
+        importancia: 1,
+      },
+    ]
+  },
   async simulacion() {
     return {
       capitalInicial: 10000,
@@ -263,7 +345,13 @@ export const datosEjemplo: FuenteDatos = {
     }
   },
   async ajustes() {
-    return { rol: "admin", avisos: { premarket: true, resultado: true, nocturna: false } }
+    return {
+      rol: "admin",
+      avisos: { noticias: true, premarket: true, resultado: true, nocturna: false },
+    }
+  },
+  async guardarAjustes(avisos) {
+    localStorage.setItem(CLAVE_AVISOS, JSON.stringify(avisos))
   },
   async estadoPipeline() {
     return {
@@ -393,8 +481,12 @@ export function resumirHistorial(
   }
 }
 
-export function datosSupabase(url: string, key: string): FuenteDatos {
-  const supabase: SupabaseClient = createClient(url, key)
+export function datosSupabase(
+  url: string,
+  key: string,
+  cliente: SupabaseClient = clienteSupabase ?? createClient(url, key),
+): FuenteDatos {
+  const supabase = cliente
   const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
     const { data, error } = await supabase
       .from("prediccion")
@@ -527,6 +619,44 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
         real: f.real ? String(f.real) : undefined,
       }))
     },
+    async noticias() {
+      const desde = new Date(Date.now() - 72 * 60 * 60_000).toISOString()
+      const { data, error } = await supabase
+        .from("noticia")
+        .select(
+          "id, titulo, url, publicada_en, categoria, resumen_es, impacto, importancia, analisis, fuente:fuente_id(nombre)",
+        )
+        .gte("publicada_en", desde)
+        .order("publicada_en", { ascending: false })
+        .limit(60)
+      if (error) throw error
+      return ((data ?? []) as unknown as Fila[]).map((fila) => {
+        const fuente = fila.fuente as Fila | null
+        const categoria = ["fed", "politica", "macro", "empresas", "global"].includes(
+          String(fila.categoria),
+        )
+          ? (fila.categoria as NoticiaDatos["categoria"])
+          : undefined
+        const impacto = ["sube", "baja", "neutral"].includes(String(fila.impacto))
+          ? (fila.impacto as NoticiaDatos["impacto"])
+          : undefined
+        const importancia = [1, 2, 3].includes(numero(fila.importancia))
+          ? (numero(fila.importancia) as 1 | 2 | 3)
+          : undefined
+        return {
+          id: numero(fila.id),
+          titulo: String(fila.titulo),
+          resumen: fila.resumen_es ? String(fila.resumen_es) : undefined,
+          url: String(fila.url),
+          fuente: String(fuente?.nombre ?? "Fuente"),
+          publicadaEn: String(fila.publicada_en),
+          categoria,
+          impacto,
+          importancia,
+          analisis: fila.analisis ? String(fila.analisis) : undefined,
+        }
+      })
+    },
     async simulacion(activo) {
       const { data: cartera, error } = await supabase
         .from("cartera_simulada")
@@ -605,6 +735,7 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
 
 const CLAVE_AVISOS = "apertura.avisos"
 const AVISOS_POR_DEFECTO: AjustesDatos["avisos"] = {
+  noticias: true,
   premarket: true,
   resultado: true,
   nocturna: false,
@@ -626,7 +757,15 @@ export function crearFuenteDatos(
 ): FuenteDatos {
   const url = env.VITE_SUPABASE_URL
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
-  return url && key ? datosSupabase(url, key) : datosEjemplo
+  return url && key
+    ? datosSupabase(
+        url,
+        key,
+        clienteSupabase && url === urlSupabase && key === claveSupabase
+          ? clienteSupabase
+          : createClient(url, key),
+      )
+    : datosEjemplo
 }
 
 export const fuenteDatos = crearFuenteDatos()

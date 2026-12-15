@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Area,
   AreaChart,
@@ -16,6 +16,7 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
 import type {
   AjustesDatos,
   EstadoPipeline,
@@ -23,9 +24,17 @@ import type {
   ExplicacionDatos,
   HistorialDatos,
   HoyDatos,
+  NoticiaDatos,
   SimulacionDatos,
 } from "@/lib/datos"
 import { formatoHoras, primeraMayuscula } from "@/lib/formato"
+import {
+  activarAvisos,
+  actualizarAvisos,
+  desactivarAvisos,
+  estadoAvisos,
+  type EstadoAvisos,
+} from "@/lib/avisos"
 
 const porcentaje = new Intl.NumberFormat("es-PE", { style: "percent", maximumFractionDigits: 1 })
 const numero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 })
@@ -92,7 +101,17 @@ const DIRECCION_SIMPLE: Record<string, string> = {
   neutral: "Sin señal",
 }
 
-export function Hoy({ datos, explicacion }: { datos: HoyDatos; explicacion: ExplicacionDatos }) {
+export function Hoy({
+  datos,
+  explicacion,
+  noticias = [],
+  alVerNoticias,
+}: {
+  datos: HoyDatos
+  explicacion: ExplicacionDatos
+  noticias?: NoticiaDatos[]
+  alVerNoticias?: () => void
+}) {
   const p = datos.premarket
   const signalClass =
     p.direccion === "alza"
@@ -118,6 +137,12 @@ export function Hoy({ datos, explicacion }: { datos: HoyDatos; explicacion: Expl
       : "Primera idea para mañana: probablemente " +
         (manana.direccion === "alza" ? "suba" : "baje") +
         "."
+  const [ahora] = useState(() => Date.now())
+  const noticiasImportantes = noticias.filter(
+    (noticia) =>
+      noticia.importancia === 3 &&
+      ahora - new Date(noticia.publicadaEn).getTime() <= 24 * 60 * 60_000,
+  )
 
   return (
     <section aria-labelledby="titulo-hoy">
@@ -191,6 +216,21 @@ export function Hoy({ datos, explicacion }: { datos: HoyDatos; explicacion: Expl
           </p>
         </CardContent>
       </Card>
+      {noticiasImportantes.length > 0 && (
+        <Card className="important-news-card">
+          <CardContent>
+            <strong>
+              ⚠️ {noticiasImportantes.length} noticia{noticiasImportantes.length === 1 ? "" : "s"}{" "}
+              importante
+              {noticiasImportantes.length === 1 ? "" : "s"} hoy
+            </strong>
+            <p>{noticiasImportantes[0].resumen ?? noticiasImportantes[0].titulo}</p>
+            <Button variant="link" onClick={alVerNoticias}>
+              Ver noticias →
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Card className="neutral-card">
         <CardContent>
           <span className="neutral-dot" aria-hidden="true" />
@@ -443,6 +483,103 @@ export function Agenda({
   )
 }
 
+function textoPublicado(fecha: string) {
+  const diferencia = Math.max(0, Date.now() - new Date(fecha).getTime())
+  const minutos = Math.floor(diferencia / 60_000)
+  if (minutos < 60) return `hace ${Math.max(1, minutos)} min`
+  const horas = Math.floor(minutos / 60)
+  if (horas <= 24) return `hace ${horas} h`
+  return fechaCorta.format(new Date(fecha))
+}
+
+function etiquetaDia(fecha: string) {
+  const fechaNoticia = new Date(fecha)
+  const hoy = new Date()
+  const inicio = (valor: Date) =>
+    new Date(valor.getFullYear(), valor.getMonth(), valor.getDate()).getTime()
+  const dias = Math.round((inicio(hoy) - inicio(fechaNoticia)) / 86_400_000)
+  if (dias === 0) return "Hoy"
+  if (dias === 1) return "Ayer"
+  return fechaCorta.format(fechaNoticia)
+}
+
+const textoImpacto: Record<NonNullable<NoticiaDatos["impacto"]>, string> = {
+  sube: "↑ Puede subir",
+  baja: "↓ Puede bajar",
+  neutral: "→ Neutral",
+}
+
+export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
+  const [filtro, setFiltro] = useState<"importantes" | "todas">("importantes")
+  const filtradas =
+    filtro === "importantes" ? noticias.filter((noticia) => noticia.importancia === 3) : noticias
+  const porDia = filtradas.reduce<Map<string, NoticiaDatos[]>>((grupos, noticia) => {
+    const dia = etiquetaDia(noticia.publicadaEn)
+    grupos.set(dia, [...(grupos.get(dia) ?? []), noticia])
+    return grupos
+  }, new Map())
+  return (
+    <section aria-labelledby="titulo-noticias">
+      <h1 id="titulo-noticias">Noticias</h1>
+      <p className="subtle">Lo que puede mover la bolsa, resumido en simple.</p>
+      <Tabs value={filtro} onValueChange={(valor) => setFiltro(valor as "importantes" | "todas")}>
+        <TabsList>
+          <TabsTrigger value="importantes">Importantes</TabsTrigger>
+          <TabsTrigger value="todas">Todas</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {filtradas.length === 0 ? (
+        <Card className="news-empty">
+          <CardContent>
+            <p>No hubo noticias de alto impacto en los últimos 3 días.</p>
+            <Button variant="link" onClick={() => setFiltro("todas")}>
+              Ver todas
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        [...porDia.entries()].map(([dia, grupo]) => (
+          <div className="news-day" key={dia}>
+            <h2>{dia}</h2>
+            <Card>
+              <CardContent>
+                {grupo.map((noticia) => (
+                  <a
+                    className="news-row"
+                    href={noticia.url}
+                    key={noticia.id}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <span className="news-meta">
+                      {noticia.fuente} · {textoPublicado(noticia.publicadaEn)}
+                    </span>
+                    <span className="news-title">
+                      {noticia.resumen ?? noticia.titulo}
+                      {!noticia.resumen && <small>(en inglés)</small>}
+                    </span>
+                    <span className="news-pills">
+                      {noticia.impacto && (
+                        <Badge className={`news-impact impact-${noticia.impacto}`}>
+                          {textoImpacto[noticia.impacto]}
+                        </Badge>
+                      )}
+                      {noticia.importancia === 3 && (
+                        <Badge className="news-importance">Alta importancia</Badge>
+                      )}
+                    </span>
+                    {noticia.analisis && <span className="news-analysis">{noticia.analisis}</span>}
+                  </a>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        ))
+      )}
+    </section>
+  )
+}
+
 const nombresTarea: Record<string, string> = {
   "prediccion-premarket": "Señal de la mañana",
   "prediccion-nocturna": "Idea para mañana",
@@ -460,22 +597,121 @@ export function Ajustes({
 }: {
   datos: AjustesDatos
   estado?: EstadoPipeline
-  alCambiar: (avisos: AjustesDatos["avisos"]) => void
+  alCambiar: (avisos: AjustesDatos["avisos"]) => void | Promise<void>
 }) {
   const [avisos, setAvisos] = useState(datos.avisos)
+  const [estadoAviso, setEstadoAviso] = useState<EstadoAvisos>("inactivos")
+  const [errorAvisos, setErrorAvisos] = useState("")
+  const [cambiandoAvisos, setCambiandoAvisos] = useState(false)
+  useEffect(() => {
+    void estadoAvisos()
+      .then(setEstadoAviso)
+      .catch(() => setEstadoAviso("no-soportado"))
+  }, [])
   const actualizar = (clave: keyof typeof avisos, value: boolean) => {
     const siguiente = { ...avisos, [clave]: value }
     setAvisos(siguiente)
-    alCambiar(siguiente)
+    void Promise.resolve(alCambiar(siguiente)).catch(() =>
+      setErrorAvisos("No se pudieron guardar tus avisos. Inténtalo de nuevo."),
+    )
+    if (estadoAviso === "activos") {
+      void actualizarAvisos(siguiente).catch(() =>
+        setErrorAvisos("No se pudieron actualizar tus avisos. Inténtalo de nuevo."),
+      )
+    }
+  }
+  const activar = async () => {
+    setCambiandoAvisos(true)
+    setErrorAvisos("")
+    try {
+      await activarAvisos(avisos)
+      setEstadoAviso(await estadoAvisos())
+    } catch (cause) {
+      setErrorAvisos(cause instanceof Error ? cause.message : "No se pudieron activar los avisos.")
+      try {
+        setEstadoAviso(await estadoAvisos())
+      } catch {
+        setEstadoAviso("no-soportado")
+      }
+    } finally {
+      setCambiandoAvisos(false)
+    }
+  }
+  const desactivar = async () => {
+    setCambiandoAvisos(true)
+    setErrorAvisos("")
+    try {
+      await desactivarAvisos()
+      setEstadoAviso("inactivos")
+    } catch {
+      setErrorAvisos("No se pudieron desactivar los avisos. Inténtalo de nuevo.")
+    } finally {
+      setCambiandoAvisos(false)
+    }
   }
   return (
     <section aria-labelledby="titulo-ajustes">
       <h1 id="titulo-ajustes">Ajustes</h1>
       <h2>Avisos</h2>
+      {estadoAviso === "inactivos" && (
+        <Card className="avisos-card">
+          <CardContent>
+            <p>Recibe avisos cuando haya algo importante para ti.</p>
+            <Button onClick={() => void activar()} disabled={cambiandoAvisos}>
+              Activar avisos en este celular
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {estadoAviso === "ios-sin-instalar" && (
+        <Card className="avisos-card">
+          <CardContent>
+            <strong>Para recibir avisos en iPhone:</strong>
+            <ol>
+              <li>Toca Compartir ⎋.</li>
+              <li>Elige “Agregar a inicio”.</li>
+              <li>Después abre Apertura desde el ícono.</li>
+            </ol>
+          </CardContent>
+        </Card>
+      )}
+      {estadoAviso === "bloqueado" && (
+        <Card className="avisos-card">
+          <CardContent>
+            <p>
+              Los avisos están bloqueados. Actívalos en Ajustes del celular → Notificaciones →
+              Apertura.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+      {estadoAviso === "activos" && (
+        <Card className="avisos-card">
+          <CardContent>
+            <strong>✓ Avisos activos en este celular</strong>
+            <Button
+              variant="secondary"
+              onClick={() => void desactivar()}
+              disabled={cambiandoAvisos}
+            >
+              Desactivar
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {estadoAviso === "no-soportado" && (
+        <Card className="avisos-card">
+          <CardContent>
+            <p>Los avisos todavía no están disponibles en este celular.</p>
+          </CardContent>
+        </Card>
+      )}
+      {errorAvisos && <p className="fine-print avisos-error">{errorAvisos}</p>}
       <Card>
         <CardContent>
           {(
             [
+              ["noticias", "Noticias importantes"],
               ["premarket", "Señal de la mañana (8:50 a. m.)"],
               ["resultado", "Resultado de la apertura (9:40 a. m.)"],
               ["nocturna", "Idea para mañana (4:45 p. m.)"],
@@ -495,7 +731,6 @@ export function Ajustes({
           ))}
         </CardContent>
       </Card>
-      <p className="fine-print">Los avisos al celular llegarán en una próxima versión.</p>
       <details className="info-details">
         <summary>¿Cómo funciona Apertura?</summary>
         <p>

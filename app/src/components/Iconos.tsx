@@ -94,6 +94,24 @@ export function IconoCalendario(props: IconoProps) {
   )
 }
 
+/** Noticias: periódico doblado, con titular y columnas. */
+export function IconoNoticias(props: IconoProps) {
+  const a = props.activo
+  return (
+    <Base {...props}>
+      <path
+        d="M5 4.5h12.5a1.5 1.5 0 0 1 1.5 1.5v12.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 17.5V6a1.5 1.5 0 0 1 1-1.5Z"
+        fill={relleno(a)}
+      />
+      <path
+        d="M7.5 8h7M7.5 11.3h2.7M13 11.3h1.7M7.5 14.5h2.7M13 14.5h1.7"
+        stroke={a ? "var(--icono-sobre-relleno, #fff)" : "currentColor"}
+      />
+      <path d="M18.5 8.5h1.5v9a2.5 2.5 0 0 1-2.5 2.5" />
+    </Base>
+  )
+}
+
 /** Simulación: dos velas japonesas (una baja, una sube). */
 export function IconoSimulacion(props: IconoProps) {
   const r = relleno(props.activo)
