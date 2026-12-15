@@ -27,6 +27,36 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  android:
+    name: App Android (APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # Capacitor 9 compila con Java 21; el runner ya trae el SDK de Android.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Compilar APK de depuración
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apertura-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
   base-de-datos:
     name: Migraciones y RLS (Postgres 16)
     runs-on: ubuntu-latest

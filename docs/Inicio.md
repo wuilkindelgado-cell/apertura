@@ -23,7 +23,7 @@ tags: [indice]
 7. 🟡 Fase 3 — Producción
    - 🟡 [[operacion]]: jobs diarios en GitHub Actions (issue #10)
 8. 🟡 Fase 4 — App: PWA con 6 pantallas y modo demo (issue #12, falta Web Push)
-9. ⬜ Fase 5 → tablero en GitHub Projects
+9. 🟡 Fase 5 — [[android]]: APK con Capacitor (falta push con FCM, issue #13)
 
 ## Referencia
 

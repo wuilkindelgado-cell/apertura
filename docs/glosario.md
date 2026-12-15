@@ -15,6 +15,8 @@ tags: [referencia]
 | **Bid-to-cover** | En una subasta del Tesoro, cuánto se pidió comprar dividido por lo ofrecido. Más alto = más demanda de deuda de EE. UU. |
 | **Calibración** | Ajustar las probabilidades del modelo para que "60 %" ocurra de verdad 6 de cada 10 veces. |
 | **Capacitor** | Herramienta que empaqueta una app web como app nativa de Android (APK). |
+| **APK** | Archivo instalable de una app Android (como un `.exe` para Windows). El de depuración sirve para uso privado. |
+| **Ícono adaptativo** | Ícono de Android en dos capas (frente transparente + fondo); cada teléfono lo recorta con su forma (círculo, gota, cuadrado). |
 | **Cron** | Forma estándar de programar tareas por hora ("a las 13:45 UTC de lunes a viernes"). |
 | **Conjunto de prueba (*held-out*)** | Datos que se apartan y no se miran mientras se ajusta algo (reglas, modelo); solo se usan al final para medir. Si se mide con los mismos datos con que se ajustó, el resultado sale inflado. |
 | **CQR** | *Conformalized Quantile Regression*: ajusta el rango del modelo con sus errores en datos que no vio, para que el "rango del 80 %" contenga de verdad ~8 de cada 10 aperturas. |
