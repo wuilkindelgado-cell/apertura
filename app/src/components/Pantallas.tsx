@@ -232,6 +232,11 @@ export function Historial({ datos }: { datos: HistorialDatos }) {
               <small>{m.etiqueta}</small>
               <strong>{porcentaje.format(m.acierto)}</strong>
               <span>en rango {porcentaje.format(m.rango)}</span>
+              {m.dias !== undefined && (
+                <span>
+                  {m.dias} {m.dias === 1 ? "día medido" : "días medidos"}
+                </span>
+              )}
             </CardContent>
           </Card>
         ))}
