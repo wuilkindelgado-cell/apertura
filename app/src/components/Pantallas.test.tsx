@@ -60,7 +60,10 @@ describe("pantallas", () => {
   it("muestra noticias importantes, todas y el estado vacío", async () => {
     const user = userEvent.setup()
     render(<Noticias noticias={await datosEjemplo.noticias()} />)
-    expect(screen.getAllByText("Alta importancia")).toHaveLength(2)
+    expect(screen.getAllByText("Importante")).toHaveLength(2)
+    expect(screen.getByText("Positiva para la bolsa")).toBeInTheDocument()
+    expect(screen.getByText("Negativa para la bolsa")).toBeInTheDocument()
+    expect(screen.getAllByText("Cómo podría afectar").length).toBeGreaterThan(0)
     await user.click(screen.getByRole("tab", { name: "Todas" }))
     expect(screen.getByText(/empresas tecnológicas/i)).toBeInTheDocument()
 

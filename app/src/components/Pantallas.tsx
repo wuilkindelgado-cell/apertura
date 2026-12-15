@@ -9,7 +9,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { AlertTriangle, ExternalLink, Info } from "lucide-react"
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  ExternalLink,
+  Info,
+  Minus,
+  MoonStar,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -89,10 +99,50 @@ function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: num
   )
 }
 
+/** Anillo de progreso: muestra un porcentaje de 0 a 1. */
+function Anillo({ valor, etiqueta }: { valor: number; etiqueta: string }) {
+  const radio = 22
+  const circunferencia = 2 * Math.PI * radio
+  const lleno = Math.min(1, Math.max(0, valor)) * circunferencia
+  return (
+    <span className="anillo" role="img" aria-label={etiqueta}>
+      <svg viewBox="0 0 52 52" aria-hidden="true">
+        <circle cx="26" cy="26" r={radio} className="anillo-pista" />
+        <circle
+          cx="26"
+          cy="26"
+          r={radio}
+          className="anillo-relleno"
+          strokeDasharray={`${lleno} ${circunferencia}`}
+        />
+      </svg>
+      <b>{Math.round(valor * 100)}%</b>
+    </span>
+  )
+}
+
+const REGION: Record<string, string> = {
+  "Futuros ES": "US",
+  "Rend. Tesoro 10a": "US",
+  VOO: "US",
+  VIX: "US",
+  "Euro Stoxx 50": "EU",
+  DAX: "DE",
+  "FTSE 100": "UK",
+  "Nikkei 225": "JP",
+  "Hang Seng": "HK",
+}
+
 function nombreMercado(nombre: string) {
   if (nombre === "Futuros ES") return "Futuros S&P 500"
   if (nombre === "Rend. Tesoro 10a") return "Bono EE. UU. 10 años"
   return nombre
+}
+
+const LINEA_DECORATIVA: Record<string, string> = {
+  alza: "M0 104 C40 96 60 100 90 84 S140 70 170 62 S230 40 260 30 S300 14 320 8",
+  baja: "M0 14 C40 20 60 18 90 34 S140 48 170 58 S230 80 260 90 S300 104 320 110",
+  neutral: "M0 66 C40 56 70 74 110 62 S170 52 200 64 S270 74 320 60",
 }
 
 const DIRECCION_SIMPLE: Record<string, string> = {
@@ -152,8 +202,28 @@ export function Hoy({
         9:30 a. m. (Nueva York)
       </p>
       <Card className={"signal-card " + signalClass}>
+        <svg
+          className="signal-art"
+          viewBox="0 0 320 120"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d={LINEA_DECORATIVA[p.direccion] ?? LINEA_DECORATIVA.neutral} />
+        </svg>
         <CardHeader>
-          <CardTitle className="signal-direction">{frase}</CardTitle>
+          <span className="signal-kicker">Señal de apertura</span>
+          <CardTitle className="signal-direction">
+            <span className="signal-arrow" aria-hidden="true">
+              {p.direccion === "alza" ? (
+                <ArrowUpRight size={30} strokeWidth={2.6} />
+              ) : p.direccion === "baja" ? (
+                <ArrowDownRight size={30} strokeWidth={2.6} />
+              ) : (
+                <Minus size={30} strokeWidth={2.6} />
+              )}
+            </span>
+            {frase}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="movement">
@@ -161,10 +231,16 @@ export function Hoy({
           </p>
           <Rango bajo={p.rangoBajoPct} alto={p.rangoAltoPct} centro={p.variacionEsperadaPct} />
           <p className="range-note">8 de cada 10 días la apertura cayó dentro de este rango.</p>
-          <p className="confidence">
-            Esta señal acertó {Math.round(datos.aciertoHistorico * 100)} de cada 100 veces en el
-            pasado.
-          </p>
+          <div className="confidence">
+            <Anillo
+              valor={datos.aciertoHistorico}
+              etiqueta={`Acierto histórico ${Math.round(datos.aciertoHistorico * 100)} %`}
+            />
+            <p>
+              Esta señal acertó <b>{Math.round(datos.aciertoHistorico * 100)} de cada 100</b> veces
+              en el pasado.
+            </p>
+          </div>
           <details className="historical explanation-details">
             <summary>¿Por qué?</summary>
             <p className="copy">
@@ -220,11 +296,16 @@ export function Hoy({
         <Card className="important-news-card">
           <CardContent>
             <strong>
-              ⚠️ {noticiasImportantes.length} noticia{noticiasImportantes.length === 1 ? "" : "s"}{" "}
-              importante
+              <AlertTriangle size={17} aria-hidden="true" /> {noticiasImportantes.length} noticia
+              {noticiasImportantes.length === 1 ? "" : "s"} importante
               {noticiasImportantes.length === 1 ? "" : "s"} hoy
             </strong>
             <p>{noticiasImportantes[0].resumen ?? noticiasImportantes[0].titulo}</p>
+            {noticiasImportantes[0].impacto && (
+              <span className={"mini-impact impact-" + noticiasImportantes[0].impacto}>
+                {IMPACTO[noticiasImportantes[0].impacto].titulo}
+              </span>
+            )}
             <Button variant="link" onClick={alVerNoticias}>
               Ver noticias →
             </Button>
@@ -233,7 +314,9 @@ export function Hoy({
       )}
       <Card className="neutral-card">
         <CardContent>
-          <span className="neutral-dot" aria-hidden="true" />
+          <span className="tomorrow-icon" aria-hidden="true">
+            <MoonStar size={18} />
+          </span>
           <div>
             <strong>Mañana</strong>
             <span>{ideaManana}</span>
@@ -249,7 +332,12 @@ export function Hoy({
             <CardContent>
               {mercados.map((mercado) => (
                 <div className="market-row" key={mercado.nombre}>
-                  <span>{nombreMercado(mercado.nombre)}</span>
+                  <span className="market-name">
+                    <i className="region" aria-hidden="true">
+                      {REGION[mercado.nombre] ?? "··"}
+                    </i>
+                    {nombreMercado(mercado.nombre)}
+                  </span>
                   <span className="market-value">
                     {mercado.valor} <Variacion value={mercado.variacion} />
                   </span>
@@ -290,9 +378,18 @@ export function Resultados({
       <p className="subtle">Cómo le fue a la señal de verdad, día a día.</p>
       <Card className="results-summary">
         <CardContent>
-          <strong>
-            Acertó {aciertos} de {dias} {dias === 1 ? "día" : "días"}
-          </strong>
+          <div className="results-head">
+            <Anillo
+              valor={total?.acierto ?? 0}
+              etiqueta={`Acierto real ${Math.round((total?.acierto ?? 0) * 100)} %`}
+            />
+            <div>
+              <strong>
+                Acertó {aciertos} de {dias} {dias === 1 ? "día" : "días"}
+              </strong>
+              <span className="subtle">Con dinero real del mercado, no simulado.</span>
+            </div>
+          </div>
           {dias < 20 && (
             <p className="fine-print">
               Todavía hay pocos días: el número se irá haciendo más confiable.
@@ -324,14 +421,28 @@ export function Resultados({
           {historial.dias.length === 0 ? (
             <p className="subtle vacio">Aún no hay días cerrados.</p>
           ) : (
-            historial.dias.map((dia) => (
-              <p className="day-simple" key={dia.fecha}>
-                {fechaCorta.format(new Date(dia.fecha + "T00:00:00Z"))} · dijo{" "}
-                {DIRECCION_SIMPLE[dia.direccion.toLowerCase()] ?? dia.direccion} · abrió{" "}
-                {dia.resultado.startsWith("-") ? dia.resultado : `+${dia.resultado}`} ·{" "}
-                {dia.acerto ? "✓ Acertó" : "✗ Falló"}
-              </p>
-            ))
+            historial.dias.map((dia) => {
+              const abrio = dia.resultado.startsWith("-") ? dia.resultado : `+${dia.resultado}`
+              return (
+                <div className="day-row" key={dia.fecha}>
+                  <span className="day-date">
+                    {fechaCorta.format(new Date(dia.fecha + "T00:00:00Z"))}
+                  </span>
+                  <span className="day-said">
+                    Dijo <b>{DIRECCION_SIMPLE[dia.direccion.toLowerCase()] ?? dia.direccion}</b>
+                  </span>
+                  <span className={"day-open " + (abrio.startsWith("-") ? "negative" : "positive")}>
+                    {abrio}
+                  </span>
+                  <span
+                    className={"day-check " + (dia.acerto ? "ok" : "ko")}
+                    aria-label={dia.acerto ? "Acertó" : "Falló"}
+                  >
+                    {dia.acerto ? "✓" : "✗"}
+                  </span>
+                </div>
+              )
+            })
           )}
         </CardContent>
       </Card>
@@ -503,11 +614,11 @@ function etiquetaDia(fecha: string) {
   return fechaCorta.format(fechaNoticia)
 }
 
-const textoImpacto: Record<NonNullable<NoticiaDatos["impacto"]>, string> = {
-  sube: "↑ Puede subir",
-  baja: "↓ Puede bajar",
-  neutral: "→ Neutral",
-}
+const IMPACTO = {
+  sube: { titulo: "Positiva para la bolsa", Icono: TrendingUp },
+  baja: { titulo: "Negativa para la bolsa", Icono: TrendingDown },
+  neutral: { titulo: "Efecto incierto", Icono: Minus },
+} as const
 
 export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
   const [filtro, setFiltro] = useState<"importantes" | "todas">("importantes")
@@ -541,38 +652,43 @@ export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
         [...porDia.entries()].map(([dia, grupo]) => (
           <div className="news-day" key={dia}>
             <h2>{dia}</h2>
-            <Card>
-              <CardContent>
-                {grupo.map((noticia) => (
+            <div className="news-list">
+              {grupo.map((noticia) => {
+                const impacto = IMPACTO[noticia.impacto ?? "neutral"]
+                return (
                   <a
-                    className="news-row"
+                    className={"news-card impact-" + (noticia.impacto ?? "neutral")}
                     href={noticia.url}
                     key={noticia.id}
                     target="_blank"
                     rel="noopener"
                   >
-                    <span className="news-meta">
-                      {noticia.fuente} · {textoPublicado(noticia.publicadaEn)}
+                    <span className="news-impact-row">
+                      <span className="news-impact-icon" aria-hidden="true">
+                        <impacto.Icono size={15} strokeWidth={2.4} />
+                      </span>
+                      <b>{impacto.titulo}</b>
+                      {noticia.importancia === 3 && <span className="news-hot">Importante</span>}
                     </span>
-                    <span className="news-title">
-                      {noticia.resumen ?? noticia.titulo}
-                      {!noticia.resumen && <small>(en inglés)</small>}
+                    <span className="news-title">{noticia.resumen ?? noticia.titulo}</span>
+                    {noticia.analisis && (
+                      <span className="news-why">
+                        <small>Cómo podría afectar</small>
+                        {noticia.analisis}
+                      </span>
+                    )}
+                    <span className="news-foot">
+                      <span>
+                        {noticia.fuente} · {textoPublicado(noticia.publicadaEn)}
+                      </span>
+                      <span className="news-read">
+                        Leer <ExternalLink size={13} />
+                      </span>
                     </span>
-                    <span className="news-pills">
-                      {noticia.impacto && (
-                        <Badge className={`news-impact impact-${noticia.impacto}`}>
-                          {textoImpacto[noticia.impacto]}
-                        </Badge>
-                      )}
-                      {noticia.importancia === 3 && (
-                        <Badge className="news-importance">Alta importancia</Badge>
-                      )}
-                    </span>
-                    {noticia.analisis && <span className="news-analysis">{noticia.analisis}</span>}
                   </a>
-                ))}
-              </CardContent>
-            </Card>
+                )
+              })}
+            </div>
           </div>
         ))
       )}
