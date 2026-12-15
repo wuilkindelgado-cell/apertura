@@ -566,3 +566,63 @@ h1 {
     transition: none;
   }
 }
+
+/* ---------- Correcciones de pantalla chica y listas ---------- */
+.signal-card .signal-direction,
+.signal-alza .signal-direction,
+.signal-baja .signal-direction,
+.signal-neutral .signal-direction {
+  font-size: clamp(1.5rem, 7.6vw, 2.15rem);
+  overflow-wrap: anywhere;
+}
+
+.asset-selector button {
+  white-space: nowrap;
+}
+
+.market-value {
+  flex: none;
+  white-space: nowrap;
+}
+
+.market-name {
+  min-width: 0;
+}
+
+.avisos-card ol {
+  list-style: decimal;
+}
+
+.avisos-card li + li {
+  margin-top: 4px;
+}
+
+.icono-en-linea {
+  display: inline;
+  vertical-align: -2px;
+  color: var(--marca);
+}
+
+@media (max-width: 374px) {
+  .asset-selector button {
+    font-size: 0.74rem;
+  }
+
+  .wordmark {
+    font-size: 1rem;
+  }
+
+  .signal-arrow {
+    width: 40px;
+    height: 40px;
+  }
+
+  .region {
+    width: 26px;
+    height: 26px;
+  }
+
+  .market-row {
+    font-size: 0.92rem;
+  }
+}
