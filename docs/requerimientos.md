@@ -48,7 +48,7 @@ Sin inicio de sesión: la app abre directo y los datos son de solo lectura para 
 
 - **Dos predicciones por día de mercado:**
   1. **Nocturna** (~16:30 ET, tras el cierre): con los datos del día. Es la que usa el *paper trading*.
-  2. **Premarket** (~8:45 ET): actualiza con Asia, Europa, futuros nocturnos y datos de las 8:30 ET.
+  2. **Premarket** (~9:15 ET, ADR-027): actualiza con Asia, Europa, futuros nocturnos y datos de las 8:30 ET.
 - **Dos activos objetivo**, cada uno con su predicción:
 
   | Activo | Qué se predice |
@@ -117,7 +117,7 @@ y que el valor real caiga dentro del rango ~80 % de los días (si cae mucho meno
 | Línea base | Regla |
 |---|---|
 | Siempre alza | Predice "alza" todos los días. |
-| Futuros | Predice la dirección del futuro del S&P 500 (ES) entre el cierre y las 8:45 ET. |
+| Futuros | Predice la dirección del futuro del S&P 500 (ES) entre el cierre y las 9:00 ET. |
 | Ayer | Repite la dirección del día anterior. |
 
 ## 7. Decisiones tomadas (antes preguntas abiertas)

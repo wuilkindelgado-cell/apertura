@@ -113,7 +113,7 @@ def escribir_informe(
         secciones.extend(["", f"> {nota_ejecucion}"])
     for momento, titulo_momento in (
         ("nocturna", "Nocturna (16:30 ET)"),
-        ("premarket", "Premarket (08:45 ET)"),
+        ("premarket", "Premarket (09:15 ET)"),
     ):
         secciones.extend(["", f"## {titulo_momento}"])
         for objetivo, titulo_objetivo in (("voo", "VOO"), ("es_proxy", "ES (proxy SPY)")):
@@ -156,8 +156,8 @@ def escribir_informe(
             "backtest comparable.",
             "- FRED se retrasa dos días hábiles de forma conservadora, aunque algunas "
             "publicaciones reales llegan antes.",
-            "- `es_overnight` usa el precio de apertura de la barra horaria de las 08:00 ET (conocido a las "
-            "08:00) frente al de las 16:00 ET del día de mercado anterior.",
+            "- `es_overnight` usa el precio de apertura de la barra horaria de las 09:00 ET (conocido a las "
+            "09:00) frente al de las 16:00 ET del día de mercado anterior.",
             "",
             f"Generado automáticamente en {duracion:.2f} s por `apertura.modelo.reporte`.",
         ]

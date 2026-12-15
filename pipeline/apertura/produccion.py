@@ -28,7 +28,7 @@ from apertura.calendario_bursatil import (
 )
 from apertura.config import url_base_datos
 from apertura.db import conectar, mapa_series, registrar_ejecucion
-from apertura.features.dataset import DatosHistoricos, construir_dataset
+from apertura.features.dataset import HORA_ES_PREMARKET, DatosHistoricos, construir_dataset
 from apertura.modelo.backtest import (
     ParametrosModelo,
     ajustar_rango_cqr,
@@ -80,8 +80,11 @@ def verificar_datos_frescos(datos: DatosHistoricos, momento: Momento, fecha: dat
             if not es.empty
             else pd.Series(dtype="datetime64[ns, America/New_York]")
         )
-        if not ((capturas.dt.date == fecha) & (capturas.dt.hour == 8)).any():
-            raise RuntimeError(f"Falta la barra de ES=F de las 08:00 ET del {fecha}: no se usa un dato viejo")
+        if not ((capturas.dt.date == fecha) & (capturas.dt.hour == HORA_ES_PREMARKET)).any():
+            raise RuntimeError(
+                f"Falta la barra de ES=F de las {HORA_ES_PREMARKET:02d}:00 ET del {fecha}: "
+                "no se usa un dato viejo"
+            )
     else:
         anterior = dia_de_mercado_anterior(fecha)
         voo = datos.precios.get("VOO", pd.DataFrame(columns=["fecha"]))
@@ -93,7 +96,7 @@ def verificar_datos_frescos(datos: DatosHistoricos, momento: Momento, fecha: dat
 def regla_premarket(es_overnight: float, acierto: float) -> tuple[str, float, str]:
     """Aplica la regla ADR-017 de seguir la dirección de los futuros ES."""
     if not np.isfinite(es_overnight):
-        raise RuntimeError("Faltan datos de ES a las 08:00 o 16:00 ET para la predicción premarket")
+        raise RuntimeError("Faltan datos de ES a las 09:00 o 16:00 ET para la predicción premarket")
     if es_overnight > 0:
         return "alza", acierto, "media"
     if es_overnight < 0:
