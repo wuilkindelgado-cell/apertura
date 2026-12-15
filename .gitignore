@@ -33,3 +33,7 @@ desktop.ini
 # Obsidian (estado local de la ventana)
 docs/.obsidian/workspace*.json
 docs/.obsidian/cache
+
+# Caché de la CLI de Supabase (versión y proyecto vinculado)
+supabase/.temp/
+**/supabase/.temp/

@@ -1,6 +1,6 @@
 ---
 tags: [guia, configuracion]
-estado: pendiente
+estado: en-progreso
 fecha: 2026-12-14
 ---
 
@@ -23,10 +23,20 @@ Esta guía reúne las cuentas y los valores de configuración que necesita Apert
 
 La **URL** identifica la dirección del proyecto. La **publishable key** identifica a un cliente sin privilegios administrativos; las reglas de acceso de la base de datos limitan lo que puede hacer. La **secret key** tiene privilegios administrativos (se salta las reglas RLS) y solo puede usarla el pipeline, nunca la app.
 
-- [ ] Proyecto creado en una región cercana a EE. UU. este.
-- [ ] Registro público desactivado en Auth.
-- [ ] URL, publishable key y secret key guardadas en `.env` o GitHub Secrets según corresponda.
-- [ ] `DATABASE_URL` guardada: en **Connect** del proyecto copia la cadena de conexión del *Session pooler* (puerto 5432) y reemplaza `[YOUR-PASSWORD]` por la contraseña de la base de datos. Es secreta: da acceso total a la base.
+- [x] Proyecto `apertura` creado en `us-east-1` (2026-12-14, con la CLI: `supabase projects create`).
+- [ ] Registro público desactivado en Auth (a mano en el panel: *Authentication → Sign In / Providers →
+      Allow new users to sign up*).
+- [x] URL, publishable key y secret key guardadas en `.env`.
+- [x] Migraciones y seed aplicados con `supabase db push --include-seed` (lleva el registro de migraciones aplicadas).
+- [x] `DATABASE_URL` guardada: en **Connect** del proyecto copia la cadena de conexión del *Session pooler* (puerto 5432) y reemplaza `[YOUR-PASSWORD]` por la contraseña de la base de datos. Es secreta: da acceso total a la base.
+
+> **Ojo con el host del pooler:** depende del proyecto (`aws-0-…`, `aws-1-…` o `aws-2-…`). Si sale
+> "tenant/user not found", el host es otro: `supabase link` lo guarda en `supabase/.temp/pooler-url`.
+> Usa siempre el *Session pooler*: la conexión directa `db.<ref>.supabase.co` solo funciona por IPv6 y
+> GitHub Actions usa IPv4.
+>
+> **No uses `supabase config push` con el `config.toml` por defecto:** además de cerrar el registro,
+> desactivaría la confirmación de correo y la autenticación en dos pasos (MFA) del proyecto.
 
 ## FRED API (opcional)
 
@@ -63,7 +73,7 @@ Google AI Studio es el sitio de Google para crear y administrar esta clave. La *
 **Firebase** es el servicio de Google que Apertura usa para **FCM** (*Firebase Cloud Messaging*), el sistema que envía notificaciones a la app Android. Una **cuenta de servicio** es una identidad técnica para que el pipeline se autentique ante Firebase sin usar la cuenta personal de alguien.
 
 1. Entra a [console.firebase.google.com](https://console.firebase.google.com) y crea un proyecto gratuito.
-2. Añade una app Android al proyecto. Usa el identificador de paquete que defina la app de Apertura; no inventes uno diferente después, porque Android lo usa para reconocer la aplicación.
+2. Añade una app Android al proyecto con el identificador de paquete **`com.apertura.app`** (el `appId` de `app/capacitor.config.ts`); no lo cambies después, porque Android lo usa para reconocer la aplicación.
 3. En la configuración del proyecto crea una cuenta de servicio y descarga su archivo JSON.
 4. Guarda el JSON en una carpeta privada fuera del repositorio. **NUNCA** lo agregues a Git, ni lo subas junto con el código.
 5. En `.env`, asigna a `FIREBASE_SERVICE_ACCOUNT_JSON` la ruta local de ese archivo, por ejemplo `C:\\claves-privadas\\apertura-firebase.json`.
