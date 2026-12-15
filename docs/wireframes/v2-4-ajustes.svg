@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="36.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura</tspan></text>
+  <text x="20.0" y="92.0" fill="#1e1e1e" font-size="22.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Ajustes</tspan></text>
+  <rect x="20.0" y="125.0" width="350.0" height="180.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="157.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">Avisos</tspan><tspan x="38.0" dy="15.0"></tspan><tspan x="38.0" dy="15.0">Señal de la mañana (8:50 a. m.)     [on]</tspan><tspan x="38.0" dy="15.0">Resultado de la apertura (9:40 a. m.) [on]</tspan><tspan x="38.0" dy="15.0">Idea para mañana (4:45 p. m.)        [off]</tspan><tspan x="38.0" dy="15.0">Hora de Nueva York</tspan></text>
+  <text x="25.0" y="337.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="25.0" dy="0">Los avisos al celular llegarán en una próxima versión.</tspan></text>
+  <rect x="20.0" y="370.0" width="350.0" height="135.0" rx="12" ry="12" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="402.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">▸ ¿Cómo funciona Apertura?</tspan><tspan x="38.0" dy="15.0">Predice arriba o abajo del cierre anterior.</tspan><tspan x="38.0" dy="15.0">Usa el movimiento nocturno de los futuros.</tspan><tspan x="38.0" dy="15.0">El rango cubre 8 de cada 10 días.</tspan><tspan x="38.0" dy="15.0">No es asesoría financiera.</tspan></text>
+  <rect x="20.0" y="535.0" width="350.0" height="85.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="565.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">▸ Estado del sistema</tspan><tspan x="38.0" dy="15.0">Señal de la mañana  Bien</tspan><tspan x="38.0" dy="15.0">Resultado de la apertura  Bien</tspan></text>
+  <text x="26.0" y="802.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="26.0" dy="0">Hoy        Resultados        Agenda        Ajustes</tspan></text>
+</svg>

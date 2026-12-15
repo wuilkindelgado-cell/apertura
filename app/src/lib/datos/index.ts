@@ -505,11 +505,15 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
       )
     },
     async calendario(rango) {
-      const limite = rango === "hoy" ? 2 : 10
+      // "hoy" = próximos 3 días; "semana" = próximos 7 días.
+      const ahora = new Date()
+      const hasta = new Date(ahora.getTime() + (rango === "hoy" ? 3 : 7) * 86_400_000)
+      const limite = 50
       const { data, error } = await supabase
         .from("evento_economico")
         .select("*")
-        .gte("fecha_hora", new Date().toISOString())
+        .gte("fecha_hora", ahora.toISOString())
+        .lte("fecha_hora", hasta.toISOString())
         .order("fecha_hora")
         .limit(limite)
       if (error) throw error

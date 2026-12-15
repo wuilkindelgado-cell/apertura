@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="36.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura   VOO</tspan></text>
+  <text x="20.0" y="90.0" fill="#1e1e1e" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Resultados</tspan><tspan x="20.0" dy="25.0">Cómo le fue a la señal de verdad</tspan></text>
+  <rect x="20.0" y="140.0" width="350.0" height="130.0" rx="12" ry="12" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="174.0" fill="#1e1e1e" font-size="14.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">Acertó 17 de 20 días</tspan><tspan x="38.0" dy="17.5"></tspan><tspan x="38.0" dy="17.5">Esta señal (en el pasado): 85 %</tspan><tspan x="38.0" dy="17.5">Si siempre dijeras &#x27;sube&#x27;: 56 %</tspan></text>
+  <text x="20.0" y="312.0" fill="#1e1e1e" font-size="17.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Día a día</tspan></text>
+  <rect x="20.0" y="328.0" width="350.0" height="120.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="36.0" y="356.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="36.0" dy="0">14 dic · dijo Sube · abrió +0,30 % · ✓ Acertó</tspan><tspan x="36.0" dy="15.0">13 dic · dijo Baja · abrió −0,12 % · ✓ Acertó</tspan><tspan x="36.0" dy="15.0">12 dic · dijo Sube · abrió −0,08 % · ✗ Falló</tspan></text>
+  <text x="20.0" y="492.0" fill="#1e1e1e" font-size="17.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Si hubieras seguido la señal</tspan></text>
+  <rect x="20.0" y="508.0" width="350.0" height="180.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="36.0" y="538.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="36.0" dy="0">Con $10 000 ficticios hoy tendrías $10 284</tspan><tspan x="36.0" dy="16.25">Comprando y sin tocar: $10 165</tspan><tspan x="36.0" dy="16.25"></tspan><tspan x="36.0" dy="16.25">[ gráfico ]</tspan><tspan x="36.0" dy="16.25"></tspan><tspan x="36.0" dy="16.25">▸ Ver operaciones</tspan></text>
+  <text x="26.0" y="802.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="26.0" dy="0">Hoy        Resultados        Agenda        Ajustes</tspan></text>
+</svg>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="36.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura   VOO</tspan></text>
+  <text x="20.0" y="92.0" fill="#1e1e1e" font-size="22.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Hoy</tspan><tspan x="20.0" dy="27.5">Apertura 9:30 a. m.</tspan></text>
+  <rect x="20.0" y="145.0" width="350.0" height="230.0" rx="12" ry="12" fill="#d3f9d8" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="179.0" fill="#1e1e1e" font-size="14.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">Probablemente SUBA</tspan><tspan x="38.0" dy="17.5"></tspan><tspan x="38.0" dy="17.5">Movimiento: +0,1 % a +0,5 %</tspan><tspan x="38.0" dy="17.5">[------- rango -------]</tspan><tspan x="38.0" dy="17.5">8 de cada 10 días...</tspan><tspan x="38.0" dy="17.5"></tspan><tspan x="38.0" dy="17.5">Esta señal acertó 85 de cada 100</tspan><tspan x="38.0" dy="17.5"></tspan><tspan x="38.0" dy="17.5">¿Por qué?</tspan><tspan x="38.0" dy="17.5">Calculado a las 8:50 a. m.</tspan></text>
+  <rect x="20.0" y="392.0" width="350.0" height="65.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="35.0" y="420.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="35.0" dy="0">Mañana</tspan><tspan x="35.0" dy="16.25">Todavía no hay señal para mañana.</tspan></text>
+  <text x="20.0" y="502.0" fill="#1e1e1e" font-size="17.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">El mundo esta mañana</tspan></text>
+  <rect x="20.0" y="518.0" width="350.0" height="145.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="36.0" y="546.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="36.0" dy="0">Futuros S&amp;P 500        +0,31 %</tspan><tspan x="36.0" dy="15.0">Euro Stoxx 50          +0,22 %</tspan><tspan x="36.0" dy="15.0">Nikkei 225             +0,71 %</tspan><tspan x="36.0" dy="15.0">Bono EE. UU. 10 años   −0,02 %</tspan></text>
+  <text x="26.0" y="802.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="26.0" dy="0">Hoy        Resultados        Agenda        Ajustes</tspan></text>
+</svg>

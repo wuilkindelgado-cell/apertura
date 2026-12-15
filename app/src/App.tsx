@@ -2,26 +2,15 @@ import { useEffect, useState } from "react"
 import {
   IconoAjustes,
   IconoCalendario,
-  IconoExplicacion,
   IconoHistorial,
   IconoHoy,
-  IconoSimulacion,
   type IconoProps,
 } from "@/components/Iconos"
 import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorPantalla } from "@/components/ErrorPantalla"
-import {
-  Ajustes,
-  Calendario,
-  Cargando,
-  ErrorDatos,
-  Explicacion,
-  Historial,
-  Hoy,
-  Simulacion,
-} from "@/components/Pantallas"
+import { Agenda, Ajustes, Cargando, ErrorDatos, Hoy, Resultados } from "@/components/Pantallas"
 import {
   esModoDemo,
   fuenteDatos,
@@ -36,17 +25,19 @@ import {
 } from "@/lib/datos"
 import "./App.css"
 
-type Pagina = "hoy" | "explicacion" | "historial" | "calendario" | "simulacion" | "ajustes"
+type Pagina = "hoy" | "resultados" | "agenda" | "ajustes"
+type DatosHoy = { hoy: HoyDatos; explicacion: ExplicacionDatos }
+type DatosResultados = { historial: HistorialDatos; simulacion: SimulacionDatos }
+type DatosAjustes = { ajustes: AjustesDatos; estado: EstadoPipeline }
+
 const navegacion: Array<{
   id: Pagina
   etiqueta: string
   icono: (props: IconoProps) => React.ReactElement
 }> = [
   { id: "hoy", etiqueta: "Hoy", icono: IconoHoy },
-  { id: "explicacion", etiqueta: "Explicación", icono: IconoExplicacion },
-  { id: "historial", etiqueta: "Historial", icono: IconoHistorial },
-  { id: "calendario", etiqueta: "Calendario", icono: IconoCalendario },
-  { id: "simulacion", etiqueta: "Simulación", icono: IconoSimulacion },
+  { id: "resultados", etiqueta: "Resultados", icono: IconoHistorial },
+  { id: "agenda", etiqueta: "Agenda", icono: IconoCalendario },
   { id: "ajustes", etiqueta: "Ajustes", icono: IconoAjustes },
 ]
 
@@ -69,28 +60,33 @@ function App() {
   const [pagina, setPagina] = useState<Pagina>("hoy")
   const [activo, setActivo] = useState<Activo>("VOO")
   const [rango, setRango] = useState<"hoy" | "semana">("hoy")
-  // Los datos se guardan junto con la clave (pantalla + activo + rango) que los pidió: así una pantalla nunca se
-  // dibuja con los datos de otra durante el cambio de pestaña, que es lo que dejaba la app en blanco.
-  const clave = `${pagina}|${activo}|${rango}`
+  const clave = [pagina, activo, rango].join("|")
   const [carga, setCarga] = useState<{ clave: string; datos?: unknown; error?: string }>()
-  const [estado, setEstado] = useState<EstadoPipeline>()
+
   useEffect(() => {
     let vigente = true
     const cargar = async (): Promise<unknown> => {
-      if (pagina === "hoy") return fuenteDatos.hoy(activo)
-      if (pagina === "explicacion") {
+      if (pagina === "hoy") {
         const hoy = await fuenteDatos.hoy(activo)
-        return fuenteDatos.explicacion(hoy.premarket.id)
+        const [, explicacion] = await Promise.all([
+          Promise.resolve(hoy),
+          fuenteDatos.explicacion(hoy.premarket.id),
+        ])
+        return { hoy, explicacion } satisfies DatosHoy
       }
-      if (pagina === "historial") return fuenteDatos.historial(activo)
-      if (pagina === "calendario") return fuenteDatos.calendario(rango)
-      if (pagina === "simulacion") return fuenteDatos.simulacion(activo)
-      const [ajustes, pipeline] = await Promise.all([
+      if (pagina === "resultados") {
+        const [historial, simulacion] = await Promise.all([
+          fuenteDatos.historial(activo),
+          fuenteDatos.simulacion(activo),
+        ])
+        return { historial, simulacion } satisfies DatosResultados
+      }
+      if (pagina === "agenda") return fuenteDatos.calendario(rango)
+      const [ajustes, estado] = await Promise.all([
         fuenteDatos.ajustes(),
         fuenteDatos.estadoPipeline(),
       ])
-      if (vigente) setEstado(pipeline)
-      return ajustes
+      return { ajustes, estado } satisfies DatosAjustes
     }
     cargar()
       .then((datos) => {
@@ -98,12 +94,16 @@ function App() {
       })
       .catch((cause: unknown) => {
         if (vigente)
-          setCarga({ clave, error: cause instanceof Error ? cause.message : "Error inesperado" })
+          setCarga({
+            clave,
+            error: cause instanceof Error ? cause.message : "Error inesperado",
+          })
       })
     return () => {
       vigente = false
     }
   }, [clave, pagina, activo, rango])
+
   const cargando = carga?.clave !== clave
   const datos = cargando ? undefined : carga?.datos
   const error = cargando ? "" : (carga?.error ?? "")
@@ -115,51 +115,56 @@ function App() {
         setError(cause instanceof Error ? cause.message : "No se pudieron guardar los ajustes."),
       )
   }
+
   let contenido: React.ReactNode = <Cargando />
   if (!cargando && error) contenido = <ErrorDatos error={error} />
-  else if (!cargando && pagina === "hoy")
-    contenido = <Hoy datos={datos as HoyDatos} irAExplicacion={() => setPagina("explicacion")} />
-  else if (!cargando && pagina === "explicacion")
-    contenido = <Explicacion datos={datos as ExplicacionDatos} />
-  else if (!cargando && pagina === "historial")
-    contenido = <Historial datos={datos as HistorialDatos} />
-  else if (!cargando && pagina === "calendario")
+  else if (!cargando && pagina === "hoy") {
+    const pantalla = datos as DatosHoy
+    contenido = <Hoy datos={pantalla.hoy} explicacion={pantalla.explicacion} />
+  } else if (!cargando && pagina === "resultados") {
+    const pantalla = datos as DatosResultados
+    contenido = <Resultados historial={pantalla.historial} simulacion={pantalla.simulacion} />
+  } else if (!cargando && pagina === "agenda") {
+    contenido = <Agenda eventos={datos as EventoEconomico[]} rango={rango} setRango={setRango} />
+  } else if (!cargando) {
+    const pantalla = datos as DatosAjustes
     contenido = (
-      <Calendario eventos={datos as EventoEconomico[]} rango={rango} setRango={setRango} />
+      <Ajustes datos={pantalla.ajustes} estado={pantalla.estado} alCambiar={guardarAvisos} />
     )
-  else if (!cargando && pagina === "simulacion")
-    contenido = <Simulacion datos={datos as SimulacionDatos} />
-  else if (!cargando)
-    contenido = <Ajustes datos={datos as AjustesDatos} estado={estado} alCambiar={guardarAvisos} />
+  }
+
+  const muestraSelector = pagina === "hoy" || pagina === "resultados"
   return (
     <div className="app-shell">
       <header className="app-header">
         <a
           className="wordmark"
           href="#inicio"
-          onClick={(e) => {
-            e.preventDefault()
+          onClick={(event) => {
+            event.preventDefault()
             setPagina("hoy")
           }}
         >
           <img src="/apple-touch-icon.png" alt="" /> Apertura
         </a>
-        <div className="asset-selector" role="group" aria-label="Activo">
-          <button
-            type="button"
-            className={activo === "VOO" ? "selected" : ""}
-            onClick={() => setActivo("VOO")}
-          >
-            VOO
-          </button>
-          <button
-            type="button"
-            className={activo === "ES=F" ? "selected" : ""}
-            onClick={() => setActivo("ES=F")}
-          >
-            Futuros ES
-          </button>
-        </div>
+        {muestraSelector && (
+          <div className="asset-selector" role="group" aria-label="Activo">
+            <button
+              type="button"
+              className={activo === "VOO" ? "selected" : ""}
+              onClick={() => setActivo("VOO")}
+            >
+              VOO
+            </button>
+            <button
+              type="button"
+              className={activo === "ES=F" ? "selected" : ""}
+              onClick={() => setActivo("ES=F")}
+            >
+              Futuros S&amp;P
+            </button>
+          </div>
+        )}
         {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
       </header>
       <main id="inicio" className="content">
@@ -183,4 +188,5 @@ function App() {
     </div>
   )
 }
+
 export default App
