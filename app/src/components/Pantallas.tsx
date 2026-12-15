@@ -36,6 +36,7 @@ import type {
   HistorialDatos,
   HoyDatos,
   NoticiaDatos,
+  RangoDia,
   SimulacionDatos,
 } from "@/lib/datos"
 import { animoDelDia } from "@/lib/datos/animo"
@@ -54,6 +55,12 @@ const moneda = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
+})
+const monedaDos = new Intl.NumberFormat("es-PE", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 })
 const fechaLarga = new Intl.DateTimeFormat("es-PE", {
   weekday: "long",
@@ -98,6 +105,52 @@ function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: num
         <span>{conSigno(alto)}</span>
       </div>
     </div>
+  )
+}
+
+function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }) {
+  const amplitud = Math.max(rango.precioAlto - rango.precioBajo, Number.EPSILON)
+  const referencia = Math.min(
+    100,
+    Math.max(0, ((rango.precioReferencia - rango.precioBajo) / amplitud) * 100),
+  )
+  return (
+    <Card className="day-range-card">
+      <CardHeader>
+        <CardTitle>{futuro ? "Rango de mañana" : "Rango de hoy"}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="day-range-main">
+          VOO se moverá normalmente entre <b>{monedaDos.format(rango.precioBajo)}</b> y{" "}
+          <b>{monedaDos.format(rango.precioAlto)}</b>
+        </p>
+        <p className="subtle">Movimiento típico: ±{numero.format(rango.rangoEsperadoPct / 2)} %</p>
+        <div className="day-range-bar" role="img" aria-label="Rango estimado de VOO">
+          <span className="day-range-reference" style={{ left: `${referencia}%` }} />
+        </div>
+        <div className="day-range-labels">
+          <span>{monedaDos.format(rango.precioBajo)}</span>
+          <span>Referencia {monedaDos.format(rango.precioReferencia)}</span>
+          <span>{monedaDos.format(rango.precioAlto)}</span>
+        </div>
+        <div className="buy-cheap">
+          <b>Para comprar más barato</b>
+          <p>
+            Orden límite en {monedaDos.format(rango.precioCompra)} ({conSigno(rango.caidaP20Pct)}{" "}
+            bajo la apertura). Se alcanza ~1 de cada 6 días; si no se llena, no compras ese día.
+          </p>
+        </div>
+        {rango.evento && (
+          <Badge className="day-range-event">
+            Día de {rango.evento}: se espera más movimiento (×
+            {numero.format(rango.multiplicadorEvento)})
+          </Badge>
+        )}
+        <small className="fine-print">
+          Basado en la volatilidad reciente y el VIX. No es una recomendación de inversión.
+        </small>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -200,6 +253,10 @@ export function Hoy({
     })
     .sort((a, b) => new Date(b.publicadaEn).getTime() - new Date(a.publicadaEn).getTime())
   const noticiasDestacadas = noticiasImportantes.slice(0, 3)
+  const rangoEsFuturo =
+    !!datos.rango &&
+    claveDiaNuevaYork(datos.rango.fecha + "T12:00:00Z") >
+      claveDiaNuevaYork(new Date(ahora).toISOString())
 
   return (
     <section aria-labelledby="titulo-hoy">
@@ -306,6 +363,7 @@ export function Hoy({
           </p>
         </CardContent>
       </Card>
+      {datos.rango && <TarjetaRangoDia rango={datos.rango} futuro={rangoEsFuturo} />}
       <div className="section-heading">
         <h2>Lo que está pasando</h2>
       </div>

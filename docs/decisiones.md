@@ -276,3 +276,11 @@ fecha: 2026-12-14
   da con retraso y solo 7 días de historia: no se puede validar).
 - **Consecuencias:** menos tiempo entre el aviso y la apertura. La app considera la señal "pendiente" hasta las 9:30.
   El acierto mostrado se actualiza con el reentrenamiento semanal (selección con la nueva hora).
+
+## ADR-028: Rango diario con HAR + VIX y ajustes explícitos por evento
+
+- **Fecha:** 2026-12-21 · **Estado:** aceptada
+- **Contexto:** el experimento E2 ([[laboratorio-reporte]]) obtuvo correlación fuera de muestra 0,79 durante 22 años al predecir el rango del día siguiente con HAR + VIX. Una orden límite en el cuantil 20 % de caída se llenó ~16 % de los días y compró ~1,1 % debajo de la apertura. En 2025–2026 los rangos reales aumentaron en FOMC (×1,36, n=8) y empleo (×1,16, n=22).
+- **Decisión:** publicar para VOO un rango de precios y un límite orientativo de compra a partir de un HAR de la volatilidad realizada y el cierre del VIX. Los eventos FOMC, empleo y PCE de importancia 3 ajustan la volatilidad por ×1,30, ×1,15 y ×1,10 respectivamente; se conserva el evento y multiplicador en la base para auditoría.
+- **Alternativas descartadas:** LightGBM para este rango (menor R² en el laboratorio); no usar multiplicadores (subestimaría sistemáticamente días de anuncios importantes).
+- **Consecuencias:** el rango es una estimación de movimiento, no una recomendación ni una predicción de dirección. La última fila de features solo usa datos cerrados antes de la fecha objetivo; si falla, no bloquea la señal principal.

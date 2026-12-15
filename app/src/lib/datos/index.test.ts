@@ -29,6 +29,17 @@ describe("selección de fuente de datos", () => {
     expect(voo.premarket.id).not.toBe(es.premarket.id)
   })
 
+  it("incluye el rango de VOO en los datos de Hoy", async () => {
+    const hoy = await datosEjemplo.hoy("VOO")
+    expect(hoy.rango).toMatchObject({
+      momento: "premarket",
+      precioCompra: expect.any(Number),
+      precioBajo: expect.any(Number),
+      precioAlto: expect.any(Number),
+    })
+    expect(hoy.rango?.precioCompra).toBeLessThan(hoy.rango?.precioReferencia ?? 0)
+  })
+
   it("devuelve la cartera inicial si aún no existe una cartera", async () => {
     const consulta = {
       select: vi.fn(),

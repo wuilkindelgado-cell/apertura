@@ -36,6 +36,12 @@ from apertura.modelo.backtest import (
     columnas_features,
     filas_entrenables,
 )
+from apertura.modelo.rango import (
+    MULTIPLICADOR_EVENTO,
+    predecir_rango,
+    preparar_historial,
+)
+from apertura.modelo.rango import ajustar as ajustar_rango_har
 from apertura.simulacion import ejecutar_simulacion
 
 REGISTRO = logging.getLogger(__name__)
@@ -286,7 +292,104 @@ def predecir_todas(
             predecir(conn, momento, fecha, serie, forzar=forzar, datos=datos, parametros=parametros)
             for serie in SERIES
         )
+        try:
+            _predecir_y_guardar_rango(conn, datos, momento, fecha)
+        except Exception as error:  # El rango complementa la señal principal, no la interrumpe.
+            conn.rollback()
+            REGISTRO.warning("No se pudo calcular el rango de VOO para %s: %s", fecha, error)
     return ejecucion.registros
+
+
+def _variacion_es_premarket(datos: DatosHistoricos, fecha: date) -> float:
+    """Variación entre el último cierre ES de 16:00 ET y la barra de 09:00 ET."""
+    es = datos.es_horario.copy()
+    if es.empty:
+        raise RuntimeError("No hay capturas horarias de ES")
+    es["capturado_en"] = pd.to_datetime(es["capturado_en"], utc=True).dt.tz_convert(ZONA_ET)
+    es["precio"] = pd.to_numeric(es["precio"], errors="coerce")
+    apertura = es.loc[
+        (es["capturado_en"].dt.date == fecha) & (es["capturado_en"].dt.hour == HORA_ES_PREMARKET),
+        "precio",
+    ]
+    cierres = es.loc[
+        (es["capturado_en"] < datetime.combine(fecha, datetime.min.time(), ZONA_ET))
+        & (es["capturado_en"].dt.hour == 16),
+        "precio",
+    ]
+    if apertura.empty or cierres.empty or float(cierres.iloc[-1]) <= 0:
+        raise RuntimeError("Faltan precios ES de las 09:00 o 16:00 ET para el rango")
+    return float(apertura.iloc[-1] / cierres.iloc[-1] - 1)
+
+
+def _evento_rango(conn: psycopg.Connection, fecha: date) -> tuple[str | None, float]:
+    """Devuelve el evento de importancia 3 con mayor ajuste de volatilidad."""
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """select nombre, tipo from public.evento_economico
+               where importancia = 3
+                 and (fecha_hora at time zone 'America/New_York')::date = %s""",
+            (fecha,),
+        )
+        eventos = cursor.fetchall()
+    if not eventos:
+        return None, 1.0
+    nombre, tipo = max(eventos, key=lambda fila: MULTIPLICADOR_EVENTO.get(str(fila[1]).lower(), 1.0))
+    return str(nombre), float(MULTIPLICADOR_EVENTO.get(str(tipo).lower(), 1.0))
+
+
+def _predecir_y_guardar_rango(
+    conn: psycopg.Connection, datos: DatosHistoricos, momento: Momento, fecha: date
+) -> None:
+    """Calcula y hace upsert del rango de VOO para la misma fecha de la señal."""
+    voo = datos.precios.get("VOO", pd.DataFrame())
+    vix = datos.precios.get("^VIX", pd.DataFrame())
+    # Una predicción del día objetivo nunca usa su vela diaria, aunque por un reintento ya exista en BD.
+    voo = voo.loc[pd.to_datetime(voo["fecha"]).dt.date < fecha].copy()
+    vix = vix.loc[pd.to_datetime(vix["fecha"]).dt.date < fecha].copy()
+    historial = preparar_historial(voo, vix)
+    modelo = ajustar_rango_har(historial)
+    ultima = historial.dropna(subset=["har1", "har5", "har22", "log_vix"]).iloc[-1]
+    ultimo_cierre = float(pd.to_numeric(voo.sort_values("fecha").iloc[-1]["cierre"]))
+    referencia = ultimo_cierre
+    if momento == "premarket":
+        referencia *= 1 + _variacion_es_premarket(datos, fecha)
+    evento, multiplicador = _evento_rango(conn, fecha)
+    prediccion = predecir_rango(modelo, ultima, referencia, multiplicador)
+    serie_id = mapa_series(conn).get("VOO")
+    if serie_id is None:
+        raise RuntimeError("La serie VOO no existe en la tabla serie")
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """insert into public.prediccion_rango
+                (serie_id, fecha_objetivo, momento, version, precio_referencia, rango_esperado_pct,
+                 caida_p20_pct, subida_p80_pct, precio_compra, precio_bajo, precio_alto,
+                 evento, multiplicador_evento)
+               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               on conflict (serie_id, fecha_objetivo, momento) do update set
+                 generada_en = now(), version = excluded.version,
+                 precio_referencia = excluded.precio_referencia,
+                 rango_esperado_pct = excluded.rango_esperado_pct,
+                 caida_p20_pct = excluded.caida_p20_pct, subida_p80_pct = excluded.subida_p80_pct,
+                 precio_compra = excluded.precio_compra, precio_bajo = excluded.precio_bajo,
+                 precio_alto = excluded.precio_alto, evento = excluded.evento,
+                 multiplicador_evento = excluded.multiplicador_evento""",
+            (
+                serie_id,
+                fecha,
+                momento,
+                prediccion["version"],
+                prediccion["precio_referencia"],
+                prediccion["rango_esperado_pct"],
+                prediccion["caida_p20_pct"],
+                prediccion["subida_p80_pct"],
+                prediccion["precio_compra"],
+                prediccion["precio_bajo"],
+                prediccion["precio_alto"],
+                evento,
+                multiplicador,
+            ),
+        )
+    conn.commit()
 
 
 def resultado(conn: psycopg.Connection, fecha: date, serie: str) -> bool:

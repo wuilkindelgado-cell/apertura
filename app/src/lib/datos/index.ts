@@ -24,12 +24,27 @@ export interface Prediccion {
   explicacion: string
 }
 
+export interface RangoDia {
+  fecha: string
+  momento: Momento
+  precioReferencia: number
+  rangoEsperadoPct: number
+  caidaP20Pct: number
+  subidaP80Pct: number
+  precioCompra: number
+  precioBajo: number
+  precioAlto: number
+  evento?: string
+  multiplicadorEvento: number
+}
+
 export interface HoyDatos {
   activo: Activo
   premarket: Prediccion
   nocturna: Prediccion
   metodo: string
   aciertoHistorico: number
+  rango?: RangoDia
   mercados: Array<{ nombre: string; valor: string; variacion: number }>
 }
 
@@ -143,6 +158,19 @@ const nocturna = (activo: Activo): Prediccion => ({
   explicacion:
     "No hay señal operable al cierre: históricamente la probabilidad de alza nocturna es cercana a 56 %.",
 })
+const rangoEjemplo: RangoDia = {
+  fecha,
+  momento: "premarket",
+  precioReferencia: 612.4,
+  rangoEsperadoPct: 1.32,
+  caidaP20Pct: -1.08,
+  subidaP80Pct: 0.94,
+  precioCompra: 605.79,
+  precioBajo: 605.79,
+  precioAlto: 618.16,
+  evento: "Índice de precios al consumidor (CPI)",
+  multiplicadorEvento: 1.1,
+}
 
 export const datosEjemplo: FuenteDatos = {
   async hoy(activo) {
@@ -152,6 +180,7 @@ export const datosEjemplo: FuenteDatos = {
       nocturna: nocturna(activo),
       metodo: "Señal: futuros ES (variación nocturna)",
       aciertoHistorico: 0.85,
+      rango: activo === "VOO" ? rangoEjemplo : undefined,
       mercados: [
         { nombre: "Futuros ES", valor: "6,120.25", variacion: 0.31 },
         { nombre: "Euro Stoxx 50", valor: "5,154", variacion: 0.22 },
@@ -400,6 +429,22 @@ function aPrediccion(fila: Fila): Prediccion {
   }
 }
 
+function aRangoDia(fila: Fila): RangoDia {
+  return {
+    fecha: String(fila.fecha_objetivo),
+    momento: fila.momento === "nocturna" ? "nocturna" : "premarket",
+    precioReferencia: numero(fila.precio_referencia),
+    rangoEsperadoPct: numero(fila.rango_esperado_pct),
+    caidaP20Pct: numero(fila.caida_p20_pct),
+    subidaP80Pct: numero(fila.subida_p80_pct),
+    precioCompra: numero(fila.precio_compra),
+    precioBajo: numero(fila.precio_bajo),
+    precioAlto: numero(fila.precio_alto),
+    evento: fila.evento ? String(fila.evento) : undefined,
+    multiplicadorEvento: numero(fila.multiplicador_evento) || 1,
+  }
+}
+
 /** Mercados que se muestran en Hoy, en este orden. */
 export const MERCADOS_GLOBALES = [
   { codigo: "ES=F", nombre: "Futuros ES" },
@@ -540,19 +585,39 @@ export function datosSupabase(
       },
     )
   }
+  const obtenerRango = async (fechaObjetivo: string) => {
+    const { data, error } = await supabase
+      .from("prediccion_rango")
+      .select("*, serie:serie_id!inner(codigo)")
+      .eq("fecha_objetivo", fechaObjetivo)
+      .eq("serie.codigo", "VOO")
+      .order("momento", { ascending: false })
+      .limit(2)
+    if (error) throw error
+    const filas = (data ?? []) as unknown as Fila[]
+    const fila = filas.find((valor) => valor.momento === "premarket") ?? filas[0]
+    return fila ? aRangoDia(fila) : undefined
+  }
   return {
     async hoy(activo) {
       const [preFila, nocheFila] = await Promise.all([
         obtenerPrediccion(activo, "premarket"),
         obtenerPrediccion(activo, "nocturna"),
       ])
-      const mercados = await obtenerMercados(preFila)
+      const senal = preFila ?? nocheFila
+      const [mercados, rango] = await Promise.all([
+        obtenerMercados(preFila),
+        activo === "VOO" && senal
+          ? obtenerRango(String(senal.fecha_objetivo))
+          : Promise.resolve(undefined),
+      ])
       return {
         activo,
         premarket: aPrediccion(preFila ?? nocheFila ?? {}),
         nocturna: aPrediccion(nocheFila ?? preFila ?? {}),
         metodo: "Señal: futuros ES (variación nocturna)",
         aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
+        rango,
         mercados,
       }
     },

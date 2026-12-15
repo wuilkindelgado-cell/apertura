@@ -125,7 +125,7 @@ def test_resultado_suma_dividendo_y_guarda_porcentaje(conexion_integracion) -> N
 @pytest.mark.integracion
 def test_produccion_integrada_es_idempotente_y_registra_error(conexion_integracion, monkeypatch) -> None:
     ids = mapa_series(conexion_integracion)
-    fechas = pd.bdate_range("2025-01-02", periods=310)
+    fechas = pd.bdate_range("2024-01-02", periods=550)
     filas: list[dict[str, object]] = []
     for posicion, fecha_ts in enumerate(fechas):
         for codigo, base in (("VOO", 500.0), ("SPY", 600.0)):
@@ -141,6 +141,18 @@ def test_produccion_integrada_es_idempotente_y_registra_error(conexion_integraci
                     "volumen": 1_000,
                 }
             )
+        cierre_vix = 18 + (posicion % 10) * 0.1
+        filas.append(
+            {
+                "serie_id": ids["^VIX"],
+                "fecha": fecha_ts.date(),
+                "apertura": cierre_vix,
+                "maximo": cierre_vix * 1.02,
+                "minimo": cierre_vix * 0.98,
+                "cierre": cierre_vix,
+                "volumen": 1_000,
+            }
+        )
     upsert_precios_diarios(conexion_integracion, pd.DataFrame(filas))
     horas = []
     for posicion, fecha_ts in enumerate(fechas):
@@ -180,6 +192,11 @@ def test_produccion_integrada_es_idempotente_y_registra_error(conexion_integraci
         assert cursor.fetchone() == (4, True)
         cursor.execute("select max(abs(variacion_esperada_pct)) from prediccion")
         assert float(cursor.fetchone()[0]) < 100
+        cursor.execute(
+            """select count(*), bool_and(precio_compra < precio_referencia
+               and precio_referencia < precio_alto) from prediccion_rango"""
+        )
+        assert cursor.fetchone() == (2, True)
         cursor.execute(
             "select estado from ejecucion_pipeline where tarea = 'prediccion-premarket' order by id"
         )

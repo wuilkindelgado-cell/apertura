@@ -8,6 +8,9 @@ tags: [referencia]
 
 | Término | Qué es |
 |---|---|
+| **Rango esperado** | Banda de precios en la que normalmente se movería VOO durante el día, calculada con su volatilidad reciente y el VIX. No indica dirección. |
+| **Orden límite** | Orden para comprar solo si el precio llega al monto elegido o a uno menor. Si no llega, no se compra. |
+| **HAR** | *Heterogeneous Autoregressive*: modelo que combina la volatilidad del último día, semana y mes para estimar la volatilidad del día siguiente. |
 | **CI** | *Integración continua*: GitHub ejecuta las pruebas automáticamente en cada pull request y marca ✅ o ❌. |
 | **ADR** | *Architecture Decision Record*: nota corta con una decisión técnica, su porqué y lo descartado. Ver [[decisiones]]. |
 | **AUC** | Métrica de 0,5 (azar) a 1 (perfecto) que mide qué tan bien el modelo ordena los días de alza por encima de los de baja. |
