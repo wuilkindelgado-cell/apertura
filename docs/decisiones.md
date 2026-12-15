@@ -248,3 +248,17 @@ fecha: 2026-12-14
 - **Consecuencias:** costo $0 (pg_cron y pg_net vienen en el plan gratuito). El token vence: hay que renovarlo
   antes de su fecha y actualizar Vault (ver `docs/operacion.md`). Historial del reloj: `cron.job_run_details`;
   respuestas de GitHub: `net._http_response` (204 = lanzado).
+
+## ADR-026: No hay predicción intradía (cómo cierra el día) mientras no supere a las bases
+
+- **Fecha:** 2026-12-15 · **Estado:** aceptada
+- **Contexto:** el usuario pidió una predicción también con la bolsa abierta: si VOO cerrará arriba o abajo del
+  precio de cada hora (10:30–15:30 ET).
+- **Decisión:** se construyó `apertura/modelo/intradia.py` y su backtest walk-forward con ~3 años de barras de 1 h.
+  Logística y LightGBM aciertan ~51,8 % (AUC 0,51), igual que las líneas base: **no se lleva a la app**. Mostrar
+  una "predicción" con acierto de moneda sería engañoso. El código queda para repetir la prueba con más datos o
+  variables nuevas (ver `docs/backtest.md`, sección Intradía).
+- **Alternativas descartadas:** publicarla con aviso de baja confianza (daría una falsa sensación de saber);
+  usar la regla de reversión de las 15:30 (59 %, pero es 1 de 30 combinaciones probadas: probable azar).
+- **Consecuencias:** la app sigue prediciendo solo la apertura. Si se reintenta, el criterio es el mismo: límite
+  inferior del IC 95 % por encima de la mejor base.
