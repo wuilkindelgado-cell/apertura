@@ -211,3 +211,12 @@ fecha: 2026-12-14
   El respaldo por reglas conserva el coste en $0 y evita perder alertas por una cuota o un error temporal de Gemini.
 - **Límite:** las noticias se muestran y avisan, pero **no** alimentan el modelo de predicción hasta validarlas con un
   backtest que no tenga *look-ahead*.
+
+## ADR-023: Traducción gratuita de respaldo para noticias
+
+- **Estado:** aceptada (2026-12-15).
+- **Contexto:** sin una clave de Gemini las noticias quedaban en inglés, aunque las reglas locales pudieran estimar su impacto.
+- **Decisión:** usar el endpoint público no oficial de Google Translate `gtx` solo para titulares públicos, sin datos personales.
+  Gemini sigue siendo la opción principal para redactar y mejorar el análisis.
+- **Consecuencias:** el endpoint puede dejar de funcionar sin aviso; si falla se conserva el título original y la noticia se
+  reintenta en la siguiente corrida.

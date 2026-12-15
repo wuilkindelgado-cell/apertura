@@ -19,11 +19,19 @@ PATRON_IMPORTANCIA_3 = re.compile(
     re.IGNORECASE,
 )
 PATRON_BAJA = re.compile(
-    r"\b(?:fall|drop|plunge|slump|selloff|tariff|war|recession|cut forecast|miss|hike)\b",
+    r"\b(?:fall(?:s|ing)?|fell|drop(?:s|ped|ping)?|plunge(?:s|d|ing)?|slump(?:s|ed|ing)?|"
+    r"slide(?:s|d|ing)?|sink(?:s|ing)?|sank|tumble(?:s|d|ing)?|lower|loss(?:es)?|"
+    r"erase(?:s|d|ing)?|sell-?off|tariff(?:s)?|war|recession|miss(?:es|ed|ing)?|"
+    r"downgrade(?:s|d|ing)?|hike(?:s|d|ing)?|fear(?:s)?|worr(?:y|ies)|"
+    r"weigh(?:s|ed|ing)?|hot inflation|layoff(?:s)?)\b",
     re.IGNORECASE,
 )
 PATRON_SUBE = re.compile(
-    r"\b(?:rally|surge|jump|record high|beat|rate cut|cooling inflation|eases)\b",
+    r"\b(?:climb(?:s|ed|ing)?|rise(?:s)?|rising|higher|gain(?:s|ed|ing)?|"
+    r"rebound(?:s|ed|ing)?|rall(?:y|ies|ied|ying)|surge(?:s|d|ing)?|jump(?:s|ed|ing)?|"
+    r"soar(?:s|ed|ing)?|lift(?:s|ed|ing)?|record high(?:s)?|beat(?:s)?|"
+    r"upgrade(?:s|d|ing)?|rate cut(?:s)?|cooling inflation|ease(?:s|d|ing)?|"
+    r"optimism|boost(?:s|ed|ing)?)\b",
     re.IGNORECASE,
 )
 ESQUEMA_RESPUESTA = {
@@ -51,26 +59,69 @@ def analisis_por_reglas(titulo: str, categoria: str | None) -> dict[str, object]
         importancia = 2
     else:
         importancia = 1
-    if PATRON_BAJA.search(texto):
+    baja = bool(PATRON_BAJA.search(texto))
+    sube = bool(PATRON_SUBE.search(texto))
+    if baja and sube:
+        impacto = "neutral"
+    elif baja:
         impacto = "baja"
-    elif PATRON_SUBE.search(texto):
+    elif sube:
         impacto = "sube"
     else:
         impacto = "neutral"
-    plantillas = {
-        "fed": "Noticia sobre la Reserva Federal: suele mover las tasas y la bolsa.",
-        "macro": "Dato económico de EE. UU.: puede cambiar las expectativas sobre tasas y crecimiento.",
-        "politica": "Decisión política: puede afectar costos, comercio y la confianza del mercado.",
-        "empresas": "Noticia empresarial: puede influir en las acciones y el ánimo del mercado.",
-        "global": "Hecho internacional: puede cambiar el riesgo percibido por los inversionistas.",
+    motivos = {
+        "fed": "las decisiones sobre tasas cambian el costo de pedir dinero",
+        "macro": "los datos económicos cambian las expectativas de crecimiento y tasas",
+        "politica": "las decisiones públicas pueden elevar costos o frenar el comercio",
+        "empresas": "los resultados empresariales influyen en las acciones y el ánimo del mercado",
+        "global": "los eventos mundiales cambian la incertidumbre de quienes invierten",
     }
+    motivo = motivos.get(categoria, "la noticia puede cambiar el ánimo de quienes invierten")
+    if impacto == "sube":
+        analisis = f"Positiva para la bolsa: {motivo}, lo que podría empujar la apertura al alza."
+    elif impacto == "baja":
+        analisis = f"Negativa para la bolsa: {motivo}, lo que podría presionar la apertura a la baja."
+    else:
+        analisis = f"Efecto incierto: {motivo}; por sí sola no marca una dirección clara."
     return {
         "resumen_es": None,
         "impacto": impacto,
         "importancia": importancia,
-        "analisis": plantillas.get(categoria, "Noticia de mercado: su efecto sobre la apertura es incierto."),
+        "analisis": analisis[:200],
         "analizada_por": "reglas",
     }
+
+
+def traducir_es(cliente: httpx.Client, textos: list[str]) -> list[str | None]:
+    """Traduce titulares públicos al español sin detener el lote si el servicio falla."""
+    traducciones: list[str | None] = []
+    error_registrado = False
+    for texto in textos:
+        try:
+            respuesta = cliente.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={"client": "gtx", "sl": "auto", "tl": "es", "dt": "t", "q": texto},
+                timeout=15,
+            )
+            respuesta.raise_for_status()
+            datos = respuesta.json()
+            if not isinstance(datos, list) or not datos or not isinstance(datos[0], list):
+                raise ValueError("Respuesta de traducción con formato inesperado")
+            segmentos: list[str] = []
+            for segmento in datos[0]:
+                if not isinstance(segmento, list) or not segmento:
+                    raise ValueError("Segmento de traducción con formato inesperado")
+                if segmento[0] is not None and not isinstance(segmento[0], str):
+                    raise ValueError("Texto de traducción con formato inesperado")
+                if segmento[0]:
+                    segmentos.append(segmento[0])
+            traducciones.append("".join(segmentos)[:220])
+        except Exception as error:  # El respaldo público no debe detener el job de noticias.
+            if not error_registrado:
+                REGISTRO.warning("La traducción de respaldo falló; se conserva el título original: %s", error)
+                error_registrado = True
+            traducciones.append(None)
+    return traducciones
 
 
 def _prompt(noticias: Iterable[dict[str, object]]) -> str:
@@ -166,21 +217,35 @@ def _analizar_lote(
             return resultado
         except Exception as error:  # El respaldo no debe detener el job de noticias.
             REGISTRO.warning("Gemini falló; se aplican reglas: %s", error)
-    return [
+    resultado = [
         {"id": noticia["id"], **analisis_por_reglas(str(noticia["titulo"]), noticia.get("categoria"))}
         for noticia in noticias
     ]
+    titulos = [str(noticia["titulo"]) for noticia in noticias]
+    if cliente is None:
+        with httpx.Client() as cliente_traduccion:
+            traducciones = traducir_es(cliente_traduccion, titulos)
+    else:
+        traducciones = traducir_es(cliente, titulos)
+    for fila, traduccion in zip(resultado, traducciones, strict=True):
+        fila["resumen_es"] = traduccion
+    return resultado
 
 
 def analizar_pendientes(conn, cliente: httpx.Client | None = None, limite: int = 40) -> int:
     """Analiza hasta ``limite`` noticias recientes en lotes de veinte y guarda el resultado."""
     if limite <= 0:
         return 0
+    condicion_analisis = (
+        "n.analizada_en is null or n.analizada_por = 'reglas'"
+        if os.getenv("GEMINI_API_KEY")
+        else "n.analizada_en is null or (n.analizada_por = 'reglas' and n.resumen_es is null)"
+    )
     with conn.cursor() as cursor:
         cursor.execute(
-            """select n.id, n.titulo, n.categoria, f.nombre
+            f"""select n.id, n.titulo, n.categoria, f.nombre
                from public.noticia n left join public.fuente f on f.id = n.fuente_id
-               where n.analizada_en is null and n.publicada_en >= %s
+               where n.publicada_en >= %s and ({condicion_analisis})
                order by n.publicada_en desc limit %s""",
             (datetime.now(UTC) - timedelta(hours=48), limite),
         )
