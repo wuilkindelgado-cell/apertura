@@ -2,8 +2,8 @@ name: Predicción premarket
 
 on:
   schedule:
-    - cron: "45 12 * * 1-5"
-    - cron: "45 13 * * 1-5"
+    - cron: "43 12 * * 1-5"
+    - cron: "43 13 * * 1-5"
   workflow_dispatch:
     inputs:
       forzar:

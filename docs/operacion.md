@@ -13,12 +13,16 @@ fecha: 2026-12-14
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `manana.yml` | 08:45 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
-| `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
-| `reentrenamiento.yml` | Domingo, 07:00 ET en invierno / 08:00 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
-| `noticias.yml` | Cada 30 min, aprox. 06:00–21:00 ET de lunes a viernes | Descarga RSS, analiza titulares pendientes con Gemini (o reglas gratuitas) y avisa las noticias de importancia 3. |
+| `manana.yml` | 08:43 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
+| `noche.yml` | 16:33 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
+| `reentrenamiento.yml` | Domingo, 07:17 ET en invierno / 08:17 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
+| `noticias.yml` | Cada 30 min (minutos :07 y :37), aprox. 06:00–21:00 ET de lunes a viernes | Descarga RSS, analiza titulares pendientes con Gemini (o reglas gratuitas) y avisa las noticias de importancia 3. |
 
-En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:45 en invierno de EE. UU. y a las 07:45 en verano.
+En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:43 en invierno de EE. UU. y a las 07:43 en verano.
+
+Los horarios evitan a propósito los minutos :00, :30 y :45: GitHub retrasa o descarta los crons en esos minutos,
+que son los más cargados. Aun así GitHub no garantiza la hora exacta (puede demorarse varios minutos); la ventana
+de la mañana acepta hasta las 9:29 ET.
 
 Cada workflow tiene dos crons en UTC (uno para el horario de invierno y otro para el de verano). El primer paso,
 `uv run python -m apertura.produccion ventana manana|noche`, decide cuál de los dos hace el trabajo. Ver [[glosario]]: *cron*,
