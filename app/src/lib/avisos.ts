@@ -33,7 +33,7 @@ function urlBase64ToUint8Array(valor: string) {
 function validarDisponibilidad() {
   // En iPhone, Safari solo ofrece avisos cuando la app está agregada a inicio: se revisa primero.
   if (esIOSSinInstalar()) {
-    throw new Error("Agrega Apertura a la pantalla de inicio para recibir avisos en iPhone.")
+    throw new Error("Agrega Oráculo a la pantalla de inicio para recibir avisos en iPhone.")
   }
   if (!soportaPush() || !clavePublica || !clienteSupabase) {
     throw new Error("Los avisos todavía no están disponibles en este celular.")

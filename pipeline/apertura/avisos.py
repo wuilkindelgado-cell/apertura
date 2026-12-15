@@ -1,4 +1,4 @@
-"""Envío de avisos Web Push para las noticias y predicciones de Apertura."""
+"""Envío de avisos Web Push para las noticias y predicciones de Oráculo Bursátil."""
 
 from __future__ import annotations
 
@@ -125,13 +125,13 @@ def avisar_senal(conn, enviar_fn=webpush) -> int:
         return 0
     direccion, prob_alza, bajo, alto = prediccion
     if direccion == "alza":
-        titulo = "Apertura: probablemente SUBA"
+        titulo = "Oráculo: probablemente SUBA"
         acierto = float(prob_alza) * 100
     elif direccion == "baja":
-        titulo = "Apertura: probablemente BAJE"
+        titulo = "Oráculo: probablemente BAJE"
         acierto = (1 - float(prob_alza)) * 100
     else:
-        titulo = "Apertura: sin señal clara"
+        titulo = "Oráculo: sin señal clara"
         acierto = 50
     cuerpo = (
         f"Movimiento esperado entre {float(bajo):.2f} % y {float(alto):.2f} %. "

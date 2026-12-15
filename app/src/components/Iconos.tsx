@@ -1,4 +1,4 @@
-// Set de íconos propio de Apertura (24×24, trazo 1.75 redondeado).
+// Set de íconos propio de Oráculo Bursátil (24×24, trazo 1.75 redondeado).
 // Cada ícono tiene dos estados, como la barra de pestañas de iOS: contorno (inactivo) y relleno (activo).
 import type { ReactNode, SVGProps } from "react"
 

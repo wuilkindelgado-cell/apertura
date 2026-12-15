@@ -220,3 +220,15 @@ fecha: 2026-12-14
   Gemini sigue siendo la opción principal para redactar y mejorar el análisis.
 - **Consecuencias:** el endpoint puede dejar de funcionar sin aviso; si falla se conserva el título original y la noticia se
   reintenta en la siguiente corrida.
+
+## ADR-024: La app se llama "Oráculo Bursátil"
+
+- **Fecha:** 2026-12-15 · **Estado:** aceptada
+- **Contexto:** "Apertura" describía la hora de la predicción, no lo que hace la app. El usuario pidió un
+  nombre relacionado con el mercado y las predicciones.
+- **Decisión:** nombre visible **Oráculo Bursátil**; en la pantalla de inicio y en Android, **Oráculo**
+  (iOS corta los nombres largos). Ícono 3D en Blender: bola de cristal con velas de bolsa al alza
+  (`app/assets/fuente/icono.py`).
+- **Qué NO cambia:** el repositorio, el proyecto de Supabase, el dominio de Vercel y el `appId` de
+  Android (cambiarlo instalaría una app distinta y perdería la anterior). El código interno sigue
+  diciendo "apertura" donde se refiere a la apertura del mercado.
