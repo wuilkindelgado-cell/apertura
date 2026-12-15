@@ -544,21 +544,9 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
         })),
       }
     },
+    // Sin inicio de sesión (ADR-020) no hay perfil: los avisos se guardan en este dispositivo.
     async ajustes() {
-      const { data, error } = await supabase
-        .from("perfil")
-        .select("rol, aviso_premarket, aviso_resultado, aviso_nocturna")
-        .single()
-      if (error) throw error
-      const fila = data as unknown as Fila
-      return {
-        rol: fila.rol === "admin" ? "admin" : "miembro",
-        avisos: {
-          premarket: Boolean(fila.aviso_premarket),
-          resultado: Boolean(fila.aviso_resultado),
-          nocturna: Boolean(fila.aviso_nocturna),
-        },
-      }
+      return { rol: "admin", avisos: leerAvisosLocales() }
     },
     async estadoPipeline() {
       const { data, error } = await supabase
@@ -578,16 +566,26 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
       }
     },
     async guardarAjustes(avisos) {
-      const { error } = await supabase
-        .from("perfil")
-        .update({
-          aviso_premarket: avisos.premarket,
-          aviso_resultado: avisos.resultado,
-          aviso_nocturna: avisos.nocturna,
-        })
-        .eq("id", (await supabase.auth.getUser()).data.user?.id ?? "")
-      if (error) throw error
+      localStorage.setItem(CLAVE_AVISOS, JSON.stringify(avisos))
     },
+  }
+}
+
+const CLAVE_AVISOS = "apertura.avisos"
+const AVISOS_POR_DEFECTO: AjustesDatos["avisos"] = {
+  premarket: true,
+  resultado: true,
+  nocturna: false,
+}
+
+function leerAvisosLocales(): AjustesDatos["avisos"] {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE_AVISOS) ?? "null") as Partial<
+      AjustesDatos["avisos"]
+    > | null
+    return { ...AVISOS_POR_DEFECTO, ...(guardado ?? {}) }
+  } catch {
+    return AVISOS_POR_DEFECTO
   }
 }
 

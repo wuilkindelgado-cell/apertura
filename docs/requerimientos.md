@@ -30,7 +30,7 @@ tasa de acierto real, sin maquillar.
 | **Administrador** (el dueño) | Invita miembros, ve la salud del sistema, ve versiones del modelo. |
 | **Miembro** (por invitación; V1: 1 miembro) | Recibe la predicción, ve historial, explicación, calendario y su cartera simulada. |
 
-No hay registro público: solo se entra por invitación.
+Sin inicio de sesión: la app abre directo y los datos son de solo lectura para cualquiera con el enlace (ADR-020).
 
 ## 3. Alcance de la V1 (MVP)
 

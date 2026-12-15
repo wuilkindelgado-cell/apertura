@@ -168,3 +168,18 @@ fecha: 2026-12-14
 - **Por qué:** evita convertir automáticamente una señal estadística en lógica de producción sin revisión humana, manteniendo
   a la vez actualizado el acierto que la app comunica.
 - **Descartado:** promover el clasificador de forma automática solo porque supera una vez el umbral estadístico.
+
+## ADR-020: La app abre sin inicio de sesión (lectura pública)
+
+- **Estado:** aceptada (2026-12-14). Reemplaza el login por invitación de ADR-003 y [[requerimientos]].
+- **Decisión:** la app entra directo a la pantalla Hoy, sin pedir correo. El rol `anon` de Supabase (el de la clave
+  publicable) puede **leer** los datos de mercado, las predicciones, los resultados, las carteras simuladas y el estado
+  del pipeline (migración `20261217000000_lectura_publica.sql`). No puede escribir nada.
+- **Sigue cerrado:** `perfil` (correos y roles), `suscripcion_push` y `seleccion_produccion`. Solo los escribe el pipeline.
+- **Ajustes:** los interruptores de avisos se guardan en el dispositivo (`localStorage`), porque ya no hay perfil.
+- **Por qué:** el servidor de correo gratuito de Supabase manda solo 2 correos por hora y no deja editar la plantilla
+  (no se puede enviar el código), y el enlace no abre la app de Android. Para 2 usuarios, el login era más fricción
+  que protección: los datos son predicciones de mercado, no datos personales.
+- **Costo aceptado:** cualquiera que tenga el enlace de la app ve las predicciones y las carteras simuladas.
+- **Descartado:** configurar SMTP propio con Gmail para mantener el login (más pasos para el usuario); dejar la sesión
+  iniciada una sola vez (el usuario prefirió que no haya login).

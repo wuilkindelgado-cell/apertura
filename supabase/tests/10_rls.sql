@@ -163,28 +163,52 @@ $$;
 
 do $$
 declare
-  v_fallo boolean := false;
   v_total integer;
+  v_esperado integer;
 begin
+  select count(*) into v_esperado from public.prediccion;
   perform set_config('request.jwt.claim.sub', '', true);
   execute 'set local role anon';
+
+  -- Lectura pública (ADR-020): anon ve las mismas predicciones que existen.
+  select count(*) into v_total from public.prediccion;
+  if v_total <> v_esperado or v_total = 0 then
+    raise exception 'Fallo: anon no ve las predicciones (% de %)', v_total, v_esperado;
+  end if;
+  perform count(*) from public.v_acierto;
+  perform count(*) from public.dividendo;
+  perform count(*) from public.cartera_simulada;
+  perform count(*) from public.v_cartera_evolucion;
+
+  -- Datos personales: cerrados.
   begin
-    select count(*) into v_total from public.prediccion;
-    if v_total <> 0 then
-      raise exception 'Fallo: anon pudo leer predicciones';
-    end if;
-  exception when insufficient_privilege then
-    v_fallo := true;
+    perform count(*) from public.perfil;
+    raise exception 'Fallo: anon pudo leer perfiles';
+  exception when insufficient_privilege then null;
   end;
   begin
-    select count(*) into v_total from public.dividendo;
-    if v_total <> 0 then
-      raise exception 'Fallo: anon pudo leer dividendos';
-    end if;
-  exception when insufficient_privilege then
-    v_fallo := true;
+    perform count(*) from public.suscripcion_push;
+    raise exception 'Fallo: anon pudo leer suscripciones push';
+  exception when insufficient_privilege then null;
   end;
-  raise notice 'OK: anon no puede leer predicciones';
+  begin
+    perform count(*) from public.seleccion_produccion;
+    raise exception 'Fallo: anon pudo leer la selección del modelo';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Escritura: prohibida.
+  begin
+    delete from public.prediccion;
+    raise exception 'Fallo: anon pudo borrar predicciones';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.cartera_simulada set capital_inicial = 1;
+    raise exception 'Fallo: anon pudo modificar carteras';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK: anon lee lo público, no ve datos personales y no puede escribir';
 end;
 $$;
 

@@ -47,7 +47,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      # Valores públicos (URL y clave publicable): el APK queda conectado a Supabase en vez del modo demo.
       - run: npm run android:sync
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: Compilar APK de depuración
         working-directory: app/android
         run: ./gradlew assembleDebug --no-daemon

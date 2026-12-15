@@ -14,8 +14,8 @@ Tres piezas, sin servidor propio que mantener:
 
 1. **Pipeline de datos y modelo (Python)** — corre programado en **GitHub Actions** (tareas automáticas
    que GitHub ejecuta con un horario tipo *cron*). Recoge datos, predice, explica, guarda y envía push.
-2. **Supabase** — base de datos **PostgreSQL**, autenticación por invitación y API automática.
-   La app lee directamente de aquí; las reglas RLS deciden qué ve cada usuario.
+2. **Supabase** — base de datos **PostgreSQL**, y API automática.
+   La app lee directamente de aquí sin iniciar sesión; las reglas RLS dejan leer solo los datos públicos (ADR-020).
 3. **App (React + TypeScript)** — una sola base de código:
    - **PWA** (web instalable) en Vercel → iPhone (Safari, "Añadir a pantalla de inicio") y cualquier navegador.
    - **Android**: la misma web empaquetada con **Capacitor** como APK.
@@ -43,7 +43,7 @@ flowchart LR
 
     subgraph SB["Supabase (plan gratis)"]
         PG[("PostgreSQL<br/>+ RLS")]
-        AUTH["Auth<br/>magic link por invitación"]
+        AUTH["Auth<br/>(sin uso en la app, ADR-020)"]
         STO["Storage<br/>archivos del modelo"]
     end
 
@@ -162,7 +162,7 @@ Apertura/
 2. **Fase 1 — Datos:** migraciones de Supabase + ingesta de todas las fuentes + histórico de 5+ años.
 3. **Fase 2 — Modelo:** features, líneas base, backtest *walk-forward* → `docs/backtest.md`.
 4. **Fase 3 — Pipeline diario:** jobs programados, resultado, paper trading, monitoreo.
-5. **Fase 4 — App:** PWA (Hoy, Explicación, Historial, Calendario, Simulación) + login + push.
+5. **Fase 4 — App:** PWA (Hoy, Explicación, Historial, Calendario, Simulación) + push (sin login, ADR-020).
 6. **Fase 5 — Android:** Capacitor + FCM; despliegue de prueba (*staging*) y feedback del grupo.
 
 El despliegue a *staging* empieza en la fase 3, para que el grupo pruebe con datos reales lo antes posible.
