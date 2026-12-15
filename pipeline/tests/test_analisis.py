@@ -1,6 +1,6 @@
 import httpx
 
-from apertura.nlp.analisis import _analizar_lote, analisis_por_reglas
+from apertura.nlp.analisis import _analizar_lote, analisis_por_reglas, traducir_es
 
 NOTICIAS = [
     {
@@ -72,3 +72,48 @@ def test_reglas_clasifican_titulares_reales_en_ingles() -> None:
         assert resultado["importancia"] == importancia
         assert resultado["impacto"] == impacto
         assert resultado["analizada_por"] == "reglas"
+
+
+def test_reglas_explican_el_impacto_en_lenguaje_simple() -> None:
+    casos = [
+        (
+            "Dow, S&P 500, Nasdaq Futures Climb Overnight As Oracle Results Lift Sentiment",
+            "empresas",
+            "sube",
+            "Positiva",
+        ),
+        ("Nvidia shares erase gains", "empresas", "neutral", "Efecto incierto"),
+        ("Stocks fall as tariff fears grow", "politica", "baja", "Negativa"),
+    ]
+
+    for titulo, categoria, impacto, inicio in casos:
+        resultado = analisis_por_reglas(titulo, categoria)
+        assert resultado["impacto"] == impacto
+        assert str(resultado["analisis"]).startswith(inicio)
+        assert len(str(resultado["analisis"])) <= 200
+
+
+def test_traducir_es_con_respuesta_y_error() -> None:
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        if solicitud.url.params["q"] == "Hello world":
+            return httpx.Response(200, json=[[["Hola mundo", "Hello world", None, None]], None, "en"])
+        return httpx.Response(500, request=solicitud)
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+
+    assert traducir_es(cliente, ["Hello world"]) == ["Hola mundo"]
+    assert traducir_es(cliente, ["error"]) == [None]
+
+
+def test_reglas_traducen_titulos_sin_clave_de_gemini(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        assert solicitud.url.host == "translate.googleapis.com"
+        return httpx.Response(200, json=[[["La Fed apunta a recortes", "Fed signals rate cuts", None, None]]])
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    resultado = _analizar_lote(cliente, [NOTICIAS[0]])
+
+    assert resultado[0]["analizada_por"] == "reglas"
+    assert resultado[0]["resumen_es"] == "La Fed apunta a recortes"
