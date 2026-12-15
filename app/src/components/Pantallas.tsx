@@ -17,6 +17,7 @@ import {
   Info,
   Minus,
   MoonStar,
+  Share,
   TrendingDown,
   TrendingUp,
 } from "lucide-react"
@@ -387,7 +388,7 @@ export function Resultados({
               <strong>
                 Acertó {aciertos} de {dias} {dias === 1 ? "día" : "días"}
               </strong>
-              <span className="subtle">Con dinero real del mercado, no simulado.</span>
+              <span className="subtle">Comparado con la apertura real de cada día.</span>
             </div>
           </div>
           {dias < 20 && (
@@ -793,7 +794,15 @@ export function Ajustes({
           <CardContent>
             <strong>Para recibir avisos en iPhone:</strong>
             <ol>
-              <li>Toca Compartir ⎋.</li>
+              <li>
+                Toca Compartir{" "}
+                <Share
+                  size={15}
+                  className="icono-en-linea"
+                  aria-label="(el cuadrado con flecha hacia arriba)"
+                />{" "}
+                abajo en Safari.
+              </li>
               <li>Elige “Agregar a inicio”.</li>
               <li>Después abre Apertura desde el ícono.</li>
             </ol>
