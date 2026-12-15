@@ -34,6 +34,7 @@ import {
   type SimulacionDatos,
 } from "@/lib/datos"
 import "./App.css"
+import "./identidad.css"
 
 type Pagina = "hoy" | "noticias" | "resultados" | "agenda" | "ajustes"
 type DatosHoy = { hoy: HoyDatos; explicacion: ExplicacionDatos; noticias: NoticiaDatos[] }
