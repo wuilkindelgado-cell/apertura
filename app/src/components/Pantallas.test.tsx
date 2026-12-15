@@ -1,6 +1,16 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Agenda, Ajustes, Hoy, Noticias, Resultados, sinEtiqueta } from "./Pantallas"
+import {
+  Agenda,
+  Ajustes,
+  esPrecioEnVivoVisible,
+  formatearVariacion,
+  Hoy,
+  mercadoAbiertoNuevaYork,
+  Noticias,
+  Resultados,
+  sinEtiqueta,
+} from "./Pantallas"
 import { datosEjemplo } from "@/lib/datos"
 import { formatoHoras } from "@/lib/formato"
 import App from "@/App"
@@ -36,6 +46,68 @@ describe("pantallas", () => {
     )
     expect(screen.getByRole("heading", { name: "Resultados" })).toBeInTheDocument()
     expect(screen.getByText(/Con \$10 000 ficticios hoy tendrías/)).toBeInTheDocument()
+  })
+
+  it("Resultados usa un solo signo, excluye Sin señal y alinea el anillo con el resumen", () => {
+    render(
+      <Resultados
+        historial={{
+          metricas: [{ etiqueta: "Total", acierto: 2 / 3, rango: 0, dias: 3 }],
+          lineasBase: [],
+          dias: [
+            {
+              fecha: "2026-12-11",
+              direccion: "Alza",
+              resultado: "+0.34 %",
+              acerto: true,
+              dentroRango: true,
+            },
+            {
+              fecha: "2026-12-10",
+              direccion: "Baja",
+              resultado: "−0.12 %",
+              acerto: true,
+              dentroRango: true,
+            },
+            {
+              fecha: "2026-12-09",
+              direccion: "Alza",
+              resultado: "-0.08 %",
+              acerto: false,
+              dentroRango: true,
+            },
+            {
+              fecha: "2026-12-08",
+              direccion: "Neutral",
+              resultado: "+0.05 %",
+              acerto: null,
+              dentroRango: true,
+            },
+          ],
+        }}
+        simulacion={{ capitalInicial: 10000, valorActual: 10000, evolucion: [], operaciones: [] }}
+      />,
+    )
+    expect(screen.getByText("Acertó 2 de 3 días")).toBeInTheDocument()
+    expect(screen.getByLabelText("Acierto real 67 %")).toBeInTheDocument()
+    expect(screen.getByText("(1 día sin señal no cuenta)")).toBeInTheDocument()
+    expect(screen.getByText("+0.34 %")).toHaveClass("positive")
+    expect(screen.getByText("−0.12 %")).toHaveClass("negative")
+    expect(screen.getByLabelText("Sin señal: no se evalúa")).toHaveTextContent("—")
+  })
+
+  it("formatea variaciones con un único signo y respeta el horario de Nueva York", () => {
+    expect(formatearVariacion(0.54)).toMatch(/^\+0[,.]54 %$/)
+    expect(formatearVariacion(-0.32)).toMatch(/^−0[,.]32 %$/)
+    expect(formatearVariacion(0)).toMatch(/^0 %$/)
+    const abierto = new Date("2026-12-15T15:00:00Z") // 10:00 ET
+    const cerrado = new Date("2026-12-15T21:05:00Z") // 16:05 ET
+    expect(mercadoAbiertoNuevaYork(abierto)).toBe(true)
+    expect(mercadoAbiertoNuevaYork(cerrado)).toBe(false)
+    expect(esPrecioEnVivoVisible("2026-12-15T20:59:00Z", cerrado)).toBe(true)
+    expect(esPrecioEnVivoVisible("2026-12-15T20:59:00Z", new Date("2026-12-15T21:31:00Z"))).toBe(
+      false,
+    )
   })
 
   it("explica cuando aún no hay operaciones", async () => {

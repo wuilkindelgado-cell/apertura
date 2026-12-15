@@ -835,6 +835,41 @@ h2 {
   margin-left: -12px;
 }
 
+.live-card {
+  border-color: color-mix(in srgb, var(--verde) 35%, var(--borde));
+}
+
+.live-price {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 1.45rem;
+}
+
+.live-card p {
+  margin: 4px 0;
+}
+.live-card .fine-print {
+  display: block;
+  margin-top: 10px;
+}
+.live-signal {
+  font-weight: 650;
+}
+.live-buy {
+  margin-top: 8px;
+}
+
+.day-range-current {
+  position: absolute;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--fondo-tarjeta);
+  border-radius: 50%;
+  background: var(--verde);
+  transform: translateX(-50%);
+}
+
 .chart-empty {
   display: grid;
   min-height: 190px;

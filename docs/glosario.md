@@ -54,3 +54,4 @@ tags: [referencia]
 | **VAPID** | Par de claves que identifica a Apertura ante el servicio Web Push del navegador. La clave privada queda solo en el pipeline. |
 | **security definer** | Función de PostgreSQL que corre con los permisos de su dueño. Permite registrar o borrar una suscripción sin exponer la tabla de dispositivos. |
 | **Alerta de precio** | Aviso personal para un dispositivo cuando VOO baja, sube, alcanza el límite orientativo de compra o se mueve un porcentaje elegido. Se revisa cada diez minutos mientras la bolsa está abierta. |
+| **En vivo** | Tarjeta de Hoy que muestra la última captura de un minuto de VOO mientras la bolsa está abierta. Indica su hora, la variación frente al cierre anterior y, tras el cierre, conserva la última media hora como «Cierre de hoy». |

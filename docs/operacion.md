@@ -17,7 +17,7 @@ fecha: 2026-12-14
 | `noche.yml` | 16:33 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
 | `reentrenamiento.yml` | Domingo, 07:17 ET en invierno / 08:17 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
 | `noticias.yml` | Cada 30 min (minutos :07 y :37), aprox. 06:00–21:00 ET de lunes a viernes | Descarga RSS, analiza titulares pendientes con Gemini (o reglas gratuitas) y avisa las noticias de importancia 3. |
-| `alertas.yml` | Cada 10 min, 09:30–15:59 ET en días de mercado | Consulta el último precio de VOO y revisa las alertas personales de precio. |
+| `alertas.yml` | Cada 10 min, 09:30–15:59 ET en días de mercado | Consulta el último precio de VOO, guarda su captura de un minuto y revisa las alertas personales de precio. |
 
 En hora de Lima (UTC−5 todo el año): la mañana corre a las 09:15 en invierno de EE. UU. y a las 08:15 en verano.
 
@@ -78,7 +78,9 @@ entonces continúa con las reglas gratuitas.
 
 El reloj de Supabase programa `alertas.yml` con `*/10 13-21 * * 1-5` UTC (ADR-029). El trabajo vuelve a comprobar el
 calendario NYSE y solo actúa entre las 09:30 (inclusive) y las 16:00 (exclusiva) de Nueva York, para cubrir el cambio de
-horario de verano. Lee el último `Close` de un minuto de VOO. Las alertas de precio bajo/alto se desactivan tras enviarse;
+horario de verano. Lee el último `Close` de un minuto de VOO y lo guarda en `precio_puntual` con la hora de esa barra,
+no con la hora de ejecución. La tarjeta **En vivo** de Hoy lee esa captura; si el guardado falla, las alertas continúan.
+Las alertas de precio bajo/alto se desactivan tras enviarse;
 las de compra y movimiento pueden avisar como máximo una vez por día de Nueva York. Se requiere `DATABASE_URL` y las mismas
 claves `VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` de los demás avisos.
 

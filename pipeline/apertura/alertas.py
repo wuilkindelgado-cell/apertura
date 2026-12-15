@@ -7,12 +7,13 @@ import logging
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
+import pandas as pd
 import yfinance as yf
 from pywebpush import webpush
 
 from apertura.avisos import enviar
 from apertura.calendario_bursatil import es_dia_de_mercado
-from apertura.db import conectar, registrar_ejecucion
+from apertura.db import conectar, insertar_precio_puntual, mapa_series, registrar_ejecucion
 from apertura.fuentes.mercados import ultimo_cierre_valido
 
 REGISTRO = logging.getLogger(__name__)
@@ -27,8 +28,8 @@ def mercado_abierto(ahora: datetime) -> bool:
     return es_dia_de_mercado(ahora_et.date()) and time(9, 30) <= ahora_et.time() < time(16)
 
 
-def precio_actual_voo() -> float:
-    """Descarga el último cierre válido de VOO de la sesión en minutos."""
+def precio_actual_voo() -> tuple[float, datetime]:
+    """Descarga el último cierre válido y la hora de su barra de un minuto."""
     try:
         datos = yf.download(
             "VOO",
@@ -43,7 +44,38 @@ def precio_actual_voo() -> float:
     precio = ultimo_cierre_valido(datos, "VOO")
     if precio is None:
         raise RuntimeError("No hay un precio actual válido de VOO")
-    return precio
+    cierre = datos["Close"]
+    if isinstance(cierre, pd.DataFrame):
+        cierre = cierre["VOO"] if "VOO" in cierre.columns else cierre.iloc[:, 0]
+    validos = pd.to_numeric(cierre, errors="coerce").dropna()
+    validos = validos[validos > 0]
+    if validos.empty:
+        raise RuntimeError("No hay una barra de un minuto válida de VOO")
+    capturado_en = pd.Timestamp(validos.index[-1])
+    if capturado_en.tzinfo is None:
+        capturado_en = capturado_en.tz_localize(UTC)
+    else:
+        capturado_en = capturado_en.tz_convert(UTC)
+    return precio, capturado_en.to_pydatetime()
+
+
+def guardar_precio_actual(conn, precio: float, capturado_en: datetime) -> bool:
+    """Guarda la captura de VOO sin impedir que las alertas sigan si falla."""
+    try:
+        serie_id = mapa_series(conn).get("VOO")
+        if serie_id is None:
+            REGISTRO.warning("No se guardó el precio puntual: no existe la serie VOO")
+            return False
+        insertar_precio_puntual(conn, serie_id, capturado_en, precio)
+    except Exception:
+        # Un error de escritura deja la transacción de psycopg abortada; la alerta aún debe poder leerse.
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        REGISTRO.warning("No se pudo guardar el precio puntual de VOO", exc_info=True)
+        return False
+    return True
 
 
 def _ya_disparo_hoy(ultima_vez: datetime | None, hoy: date) -> bool:
@@ -182,7 +214,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         hoy = ahora.astimezone(ZONA_ET).date()
         with conectar() as conn, registrar_ejecucion(conn, "alertas") as ejecucion:
-            precio = precio_actual_voo()
+            precio, capturado_en = precio_actual_voo()
+            guardar_precio_actual(conn, precio, capturado_en)
             ejecucion.registros = revisar_alertas(
                 conn, precio, _cierre_anterior(conn, hoy), _precio_compra_hoy(conn, hoy), ahora
             )
