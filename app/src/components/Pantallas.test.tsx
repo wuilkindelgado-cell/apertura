@@ -1,42 +1,47 @@
 import { render, screen } from "@testing-library/react"
-import { Ajustes, Calendario, Explicacion, Historial, Hoy, Simulacion } from "./Pantallas"
+import userEvent from "@testing-library/user-event"
+import { Agenda, Ajustes, Hoy, Resultados } from "./Pantallas"
 import { datosEjemplo } from "@/lib/datos"
 import { formatoHoras } from "@/lib/formato"
 import App from "@/App"
-import userEvent from "@testing-library/user-event"
 
 describe("pantallas", () => {
-  it("renderiza Hoy con la fuente y aviso legal", async () => {
-    render(<Hoy datos={await datosEjemplo.hoy("VOO")} irAExplicacion={() => undefined} />)
-    expect(screen.getByText("Señal: futuros ES (variación nocturna)")).toBeInTheDocument()
-    expect(screen.getByText("No es asesoría financiera.")).toBeInTheDocument()
+  it("renderiza Hoy con la frase y aviso legal", async () => {
+    const datos = await datosEjemplo.hoy("VOO")
+    render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
+    expect(screen.getByText("Probablemente SUBA")).toBeInTheDocument()
+    expect(screen.getByText("Esto no es asesoría financiera.")).toBeInTheDocument()
   })
-  it("renderiza explicación, historial y simulación", async () => {
+
+  it("renderiza Resultados con operaciones", async () => {
     render(
-      <>
-        <Explicacion datos={await datosEjemplo.explicacion(101)} />
-        <Historial datos={await datosEjemplo.historial("VOO")} />
-        <Simulacion datos={await datosEjemplo.simulacion("VOO")} />
-      </>,
+      <Resultados
+        historial={await datosEjemplo.historial("VOO")}
+        simulacion={await datosEjemplo.simulacion("VOO")}
+      />,
     )
-    expect(screen.getByRole("heading", { name: "Explicación" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Historial" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Simulación" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Resultados" })).toBeInTheDocument()
+    expect(screen.getByText(/Con \$10 000 ficticios hoy tendrías/)).toBeInTheDocument()
   })
-  it("explica cuándo no hay operaciones simuladas", () => {
+
+  it("explica cuando aún no hay operaciones", async () => {
     render(
-      <Simulacion
-        datos={{ capitalInicial: 10000, valorActual: 10000, evolucion: [], operaciones: [] }}
+      <Resultados
+        historial={await datosEjemplo.historial("VOO")}
+        simulacion={{ capitalInicial: 10000, valorActual: 10000, evolucion: [], operaciones: [] }}
       />,
     )
     expect(
-      screen.getByText("La simulación empieza con la próxima predicción nocturna."),
+      screen.getByText(
+        "La simulación empieza con la próxima señal. Es dinero ficticio: no se opera nada real.",
+      ),
     ).toBeInTheDocument()
   })
-  it("renderiza calendario y ajustes", async () => {
+
+  it("renderiza Agenda y Ajustes", async () => {
     render(
       <>
-        <Calendario
+        <Agenda
           eventos={await datosEjemplo.calendario("hoy")}
           rango="hoy"
           setRango={() => undefined}
@@ -48,19 +53,25 @@ describe("pantallas", () => {
         />
       </>,
     )
-    expect(screen.getByRole("heading", { name: "Calendario" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Agenda" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument()
   })
-  it("muestra horas de ET y Lima", () => {
+
+  it("muestra horas de Nueva York y Lima", () => {
     const horas = formatoHoras("2026-12-14T13:30:00Z")
     expect(horas.et).toContain("08:30")
     expect(horas.lima).toContain("08:30")
   })
-  it("el selector cambia entre VOO y futuros ES", async () => {
+
+  it("el selector cambia entre VOO y futuros del S&P", async () => {
     const user = userEvent.setup()
     render(<App />)
-    expect(await screen.findByText("Centro +0.3 %")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Futuros ES" }))
-    expect(await screen.findByText("Centro +0.28 %")).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Movimiento esperado: entre \+0.1 % y \+0.5 %/),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Futuros S&P" }))
+    expect(
+      await screen.findByText(/Movimiento esperado: entre \+0.1 % y \+0.48 %/),
+    ).toBeInTheDocument()
   })
 })

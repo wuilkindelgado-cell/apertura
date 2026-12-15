@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="430.0" height="884.0" viewBox="-20.0 -20.0 430.0 884.0">
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1e1e1e"/></marker></defs>
+  <rect x="-20.0" y="-20.0" width="430.0" height="884.0" fill="white"/>
+  <rect x="0.0" y="0.0" width="390.0" height="844.0" rx="12" ry="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="20.0" y="36.0" fill="#1e1e1e" font-size="16.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Apertura</tspan></text>
+  <text x="20.0" y="90.0" fill="#1e1e1e" font-size="20.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="20.0" dy="0">Agenda</tspan><tspan x="20.0" dy="25.0">Anuncios que suelen mover la bolsa</tspan></text>
+  <rect x="20.0" y="140.0" width="190.0" height="35.0" rx="7.0" ry="7.0" fill="#e7f5ff" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="42.0" y="162.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="42.0" dy="0">Hoy     Esta semana</tspan></text>
+  <rect x="20.0" y="200.0" width="350.0" height="260.0" rx="12" ry="12" fill="#f8f9fa" stroke="#1e1e1e" stroke-width="1.0"/>
+  <text x="38.0" y="235.0" fill="#1e1e1e" font-size="13.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="38.0" dy="0">[Alta] Índice de precios al consumidor</tspan><tspan x="38.0" dy="16.25">08:30 Nueva York · 08:30 Lima</tspan><tspan x="38.0" dy="16.25">Previsto: 0,3 %</tspan><tspan x="38.0" dy="16.25"></tspan><tspan x="38.0" dy="16.25">[Media] Subasta del Tesoro a 10 años</tspan><tspan x="38.0" dy="16.25">13:00 Nueva York · 13:00 Lima</tspan><tspan x="38.0" dy="16.25"></tspan><tspan x="38.0" dy="16.25">[Alta] Decisión FOMC</tspan><tspan x="38.0" dy="16.25">14:00 Nueva York · 14:00 Lima</tspan></text>
+  <text x="28.0" y="512.0" fill="#868e96" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="28.0" dy="0">Vacío: No hay anuncios importantes en este periodo.</tspan></text>
+  <text x="26.0" y="802.0" fill="#1e1e1e" font-size="12.0" font-family="Virgil, Segoe Print, Comic Sans MS, sans-serif" text-anchor="start"><tspan x="26.0" dy="0">Hoy        Resultados        Agenda        Ajustes</tspan></text>
+</svg>

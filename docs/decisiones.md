@@ -183,3 +183,18 @@ fecha: 2026-12-14
 - **Costo aceptado:** cualquiera que tenga el enlace de la app ve las predicciones y las carteras simuladas.
 - **Descartado:** configurar SMTP propio con Gmail para mantener el login (más pasos para el usuario); dejar la sesión
   iniciada una sola vez (el usuario prefirió que no haya login).
+
+## ADR-021: Navegación en 4 pestañas y lenguaje simple
+
+- **Estado:** aceptada (2026-12-14).
+- **Decisión:** la app pasa de 6 pestañas a 4, y cada una responde una pregunta:
+  - **Hoy:** ¿cómo abrirá la bolsa? El "¿Por qué?" va plegado dentro.
+  - **Resultados:** ¿le fue bien a la señal? Une Historial y Simulación.
+  - **Agenda:** anuncios económicos.
+  - **Ajustes:** avisos, "¿Cómo funciona?" y el estado del sistema, plegado.
+- **El selector VOO / Futuros S&P** solo aparece donde cambia algo, en Hoy y Resultados.
+- **Lenguaje:** en pantalla no aparecen términos técnicos (premarket, backtest, paper trading, pipeline, líneas base).
+  Un mismo dato no se muestra dos veces.
+- **Por qué:** el usuario veía secciones duplicadas y textos que una persona cualquiera no entiende. Apple recomienda
+  como máximo 5 pestañas.
+- **Bocetos:** [[wireframes]], versión 2.

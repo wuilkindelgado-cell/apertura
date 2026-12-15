@@ -180,6 +180,38 @@ h2 {
   line-height: 1;
 }
 
+.movement,
+.confidence,
+.range-note,
+.calculated,
+.simulation-value {
+  margin: 0;
+}
+
+.movement {
+  margin-bottom: 12px;
+  font-weight: 650;
+}
+
+.range-note,
+.calculated {
+  margin-top: 8px;
+  color: var(--texto-secundario);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.confidence {
+  margin-top: 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.calculated {
+  padding-top: 12px;
+  border-top: 1px solid var(--separador);
+}
+
 .signal-alza .signal-direction {
   color: var(--verde);
 }
@@ -240,6 +272,36 @@ h2 {
 
 .historical p {
   margin: 6px 0 0;
+}
+
+.explanation-details,
+.operations-details,
+.info-details {
+  margin-top: 14px;
+}
+
+.details-section {
+  margin-top: 16px;
+}
+
+.info-details {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--fondo-tarjeta);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 3%);
+}
+
+.info-details summary {
+  color: var(--azul-acento);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.info-details p {
+  margin: 10px 0 0;
+  color: var(--texto-secundario);
+  font-size: 0.88rem;
+  line-height: 1.45;
 }
 
 .range-label {
@@ -506,6 +568,35 @@ h2 {
   line-height: 1.45;
 }
 
+.results-summary [data-slot="card-content"] > strong,
+.simulation-value {
+  display: block;
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+.results-summary .comparison:first-of-type {
+  margin-top: 12px;
+}
+
+.day-simple {
+  position: relative;
+  margin: 0;
+  padding: 11px 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.day-simple:not(:last-child)::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 14px;
+  height: 1px;
+  background: var(--separador);
+  content: "";
+}
+
 .day {
   position: relative;
   display: grid;
@@ -545,27 +636,24 @@ h2 {
   font-size: 0.76rem;
 }
 
-.importance {
-  display: flex;
-  gap: 2px;
-  align-items: flex-start;
-  padding-top: 4px;
+.importance-pill {
+  align-self: flex-start;
+  color: #6a4200;
+  background: #fff1c7;
 }
 
-.importance i {
-  width: 4px;
-  height: 11px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--texto-secundario) 35%, transparent);
+.importance-pill.i-3 {
+  color: #8a3700;
+  background: #ffe0cc;
 }
 
-.importance i.on {
-  background: #ff9f0a;
+.importance-pill.i-1 {
+  color: var(--texto-secundario);
+  background: color-mix(in srgb, var(--texto-secundario) 14%, transparent);
 }
 
-.importance.i-1 i ~ i,
-.importance.i-2 i ~ i {
-  background: color-mix(in srgb, var(--texto-secundario) 35%, transparent);
+.agenda-empty {
+  margin-top: 20px;
 }
 
 .chart {
@@ -630,7 +718,7 @@ h2 {
 }
 
 .bottom-nav button {
-  width: min(16.67vw, 93px);
+  width: min(25vw, 140px);
   min-width: 0;
   min-height: 64px;
   display: flex;
