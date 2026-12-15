@@ -90,7 +90,13 @@ export function Hoy({ datos, irAExplicacion }: { datos: HoyDatos; irAExplicacion
           <CardDescription>SEÑAL PREMARKET</CardDescription>
           <CardTitle className="signal-heading">
             <span>{p.direccion.toUpperCase()}</span>
-            <strong>{porcentaje.format(datos.aciertoHistorico)}</strong>
+            <strong
+              className={
+                p.direccion === "alza" ? "positive" : p.direccion === "baja" ? "negative" : ""
+              }
+            >
+              {porcentaje.format(datos.aciertoHistorico)}
+            </strong>
           </CardTitle>
         </CardHeader>
         <CardContent>
