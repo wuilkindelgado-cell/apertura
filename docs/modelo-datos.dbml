@@ -152,6 +152,25 @@ Table prediccion_noticia {
   indexes { (prediccion_id, noticia_id) [pk] }
 }
 
+Table prediccion_rango {
+  id bigint [pk, increment]
+  serie_id int [ref: > serie.id, not null, note: 'VOO']
+  fecha_objetivo date [not null]
+  momento text [not null, note: 'nocturna | premarket']
+  generada_en timestamptz [default: `now()`]
+  version text [not null]
+  precio_referencia numeric [not null]
+  rango_esperado_pct real [not null]
+  caida_p20_pct real [not null, note: '<= 0']
+  subida_p80_pct real [not null, note: '>= 0']
+  precio_compra numeric [not null]
+  precio_bajo numeric [not null]
+  precio_alto numeric [not null]
+  evento text
+  multiplicador_evento real [default: 1]
+  indexes { (serie_id, fecha_objetivo, momento) [unique] }
+}
+
 Table resultado {
   fecha date
   serie_id int [ref: > serie.id]

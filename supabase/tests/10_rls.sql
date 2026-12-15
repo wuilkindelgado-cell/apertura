@@ -47,6 +47,10 @@ begin
     modelo_id, serie_id, fecha_objetivo, momento, prob_alza, direccion,
     confianza, rango_bajo_pct, rango_alto_pct
   ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50);
+  insert into public.prediccion_rango (
+    serie_id, fecha_objetivo, momento, version, precio_referencia, rango_esperado_pct,
+    caida_p20_pct, subida_p80_pct, precio_compra, precio_bajo, precio_alto
+  ) values (v_serie, date '2026-12-15', 'premarket', 'prueba-rango-v1', 100, 1, -1, 1, 99, 99, 101);
   insert into public.resultado (serie_id, fecha, variacion_pct, direccion_real)
   values (v_serie, date '2026-12-15', 0.30, 'alza');
   insert into public.operacion_simulada (
@@ -179,6 +183,7 @@ begin
   perform count(*) from public.dividendo;
   perform count(*) from public.cartera_simulada;
   perform count(*) from public.v_cartera_evolucion;
+  perform count(*) from public.prediccion_rango;
 
   -- Datos personales: cerrados.
   begin
@@ -201,6 +206,11 @@ begin
   begin
     delete from public.prediccion;
     raise exception 'Fallo: anon pudo borrar predicciones';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.prediccion_rango;
+    raise exception 'Fallo: anon pudo borrar el rango';
   exception when insufficient_privilege then null;
   end;
   begin

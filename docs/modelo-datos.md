@@ -23,6 +23,7 @@ erDiagram
     SERIE ||--o{ PRECIO_PUNTUAL : "captura"
     SERIE ||--o{ MODELO : "es objetivo de"
     SERIE ||--o{ PREDICCION : "es objetivo de"
+    SERIE ||--o{ PREDICCION_RANGO : "tiene rango"
     SERIE ||--o{ RESULTADO : "es objetivo de"
     SERIE ||--o{ CARTERA_SIMULADA : "se opera en"
     MODELO ||--o{ PREDICCION : "genera"
@@ -155,6 +156,22 @@ erDiagram
         bigint noticia_id PK, FK
         real peso
     }
+    PREDICCION_RANGO {
+        bigint id PK
+        int serie_id FK "VOO"
+        date fecha_objetivo
+        text momento "nocturna | premarket"
+        text version
+        numeric precio_referencia
+        real rango_esperado_pct
+        real caida_p20_pct
+        real subida_p80_pct
+        numeric precio_compra
+        numeric precio_bajo
+        numeric precio_alto
+        text evento
+        real multiplicador_evento
+    }
     RESULTADO {
         date fecha PK
         int serie_id PK, FK
@@ -202,6 +219,8 @@ erDiagram
   Añadir un mercado nuevo (por ejemplo el KOSPI) es insertar una fila, no cambiar el esquema.
 - **Activos objetivo = filas de `SERIE` con `es_objetivo`** (VOO y ES=F): añadir un tercer activo no cambia el esquema.
 - **`PREDICCION` única por `(serie_id, fecha_objetivo, momento, modelo_id)`:** evita duplicados si un job se reintenta.
+- **`PREDICCION_RANGO`:** rango intradía de VOO calculado con HAR+VIX; hay una fila por fecha y momento. Guarda el
+  precio de referencia, el límite de compra y el ajuste por eventos de importancia alta para que el dato mostrado sea auditable.
 - **`PREDICCION` ↔ `RESULTADO` por `(serie_id, fecha)`:** el resultado se conoce después, por eso no hay FK obligatoria;
   se cruzan en una vista `v_acierto`.
 - **`PRECIO_PUNTUAL`:** capturas a hora exacta (ES a las 9:30 y 16:00 ET), porque `PRECIO_DIARIO` del ES usa la sesión de 18:00 a 17:00.
