@@ -39,7 +39,7 @@ import type {
   SimulacionDatos,
 } from "@/lib/datos"
 import { animoDelDia } from "@/lib/datos/animo"
-import { formatoHoras, primeraMayuscula } from "@/lib/formato"
+import { estadoSenal, formatoHoras, primeraMayuscula } from "@/lib/formato"
 import {
   activarAvisos,
   actualizarAvisos,
@@ -190,6 +190,7 @@ export function Hoy({
         (manana.direccion === "alza" ? "suba" : "baje") +
         "."
   const [ahora] = useState(() => Date.now())
+  const estadoHoy = estadoSenal(p.fecha, new Date(ahora))
   const noticiasImportantes = noticias
     .filter((noticia) => {
       const publicadaEn = new Date(noticia.publicadaEn).getTime()
@@ -207,6 +208,13 @@ export function Hoy({
         {primeraMayuscula(fechaLarga.format(new Date(p.fecha + "T14:00:00Z")))} · Apertura de las
         9:30 a. m. (Nueva York)
       </p>
+      {estadoHoy !== "al-dia" && (
+        <p className={"stale-signal " + estadoHoy} role="status">
+          {estadoHoy === "pendiente"
+            ? "La señal de hoy sale a las 8:50 a. m. (Nueva York). Mientras tanto ves la anterior."
+            : "Hoy no se generó la señal. Lo que ves abajo es la del último día disponible."}
+        </p>
+      )}
       <Card className={"signal-card " + signalClass}>
         <svg
           className="signal-art"
