@@ -711,16 +711,16 @@ export function Ajustes({
         <CardContent>
           {(
             [
-              ["noticias", "Noticias importantes"],
-              ["premarket", "Señal de la mañana (8:50 a. m.)"],
-              ["resultado", "Resultado de la apertura (9:40 a. m.)"],
-              ["nocturna", "Idea para mañana (4:45 p. m.)"],
+              ["noticias", "Noticias importantes", "Apenas sale algo que puede mover la bolsa"],
+              ["premarket", "Señal de la mañana", "8:50 a. m. de Nueva York"],
+              ["resultado", "Resultado de la apertura", "9:40 a. m. de Nueva York"],
+              ["nocturna", "Idea para mañana", "4:45 p. m. de Nueva York"],
             ] as const
-          ).map(([clave, titulo]) => (
+          ).map(([clave, titulo, detalle]) => (
             <label className="setting" key={clave}>
               <span>
                 <b>{titulo}</b>
-                <small>Hora de Nueva York</small>
+                <small>{detalle}</small>
               </span>
               <Switch
                 checked={avisos[clave]}
