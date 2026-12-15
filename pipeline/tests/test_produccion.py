@@ -17,7 +17,7 @@ from apertura.calendario_bursatil import (
     ventana,
 )
 from apertura.db import insertar_precios_puntuales, mapa_series, upsert_dividendos, upsert_precios_diarios
-from apertura.features.dataset import DatosHistoricos
+from apertura.features.dataset import HORA_ES_PREMARKET, DatosHistoricos
 from apertura.modelo.backtest import ParametrosModelo
 from apertura.produccion import (
     _selecciones,
@@ -149,7 +149,9 @@ def test_produccion_integrada_es_idempotente_y_registra_error(conexion_integraci
             [
                 {
                     "serie_id": ids["ES=F"],
-                    "capturado_en": datetime.combine(dia, datetime.min.time(), NUEVA_YORK).replace(hour=8),
+                    "capturado_en": datetime.combine(dia, datetime.min.time(), NUEVA_YORK).replace(
+                        hour=HORA_ES_PREMARKET
+                    ),
                     "precio": 5_000 + posicion,
                 },
                 {
