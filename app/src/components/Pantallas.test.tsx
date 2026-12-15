@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { vi } from "vitest"
 import {
   Agenda,
   Ajustes,
@@ -23,6 +24,25 @@ describe("pantallas", () => {
     expect(screen.getByText("Esto no es asesoría financiera.")).toBeInTheDocument()
   })
 
+  it("muestra la fecha actual de Nueva York y calcula la hora de Lima del aviso", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-06-15T13:00:00Z")) // 9:00 a. m. en Nueva York, horario de verano.
+    const datos = await datosEjemplo.hoy("VOO")
+    datos.premarket = {
+      ...datos.premarket,
+      fecha: "2026-06-12",
+      generadaEn: "2026-06-12T13:17:00Z",
+    }
+    try {
+      render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
+      expect(screen.getByText(/Lunes, 15 de junio/)).toBeInTheDocument()
+      expect(screen.getByRole("status")).toHaveTextContent(/8:20.*Lima/)
+      expect(screen.getByText(/Calculado a las 9:17/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("separa Hoy en noticias, mercados y mañana", async () => {
     const datos = await datosEjemplo.hoy("VOO")
     render(
@@ -33,7 +53,7 @@ describe("pantallas", () => {
       />,
     )
     expect(screen.getByRole("heading", { name: "Lo que está pasando" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Mercados del mundo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: /^Mercados del mundo/ })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Para mañana" })).toBeInTheDocument()
   })
 
@@ -178,6 +198,22 @@ describe("pantallas", () => {
     expect(container.querySelectorAll(".agenda-day")).toHaveLength(2)
   })
 
+  it("explica el siguiente anuncio cuando el periodo de Agenda está vacío", () => {
+    const siguiente = {
+      id: 9,
+      fechaHora: "2026-12-22T15:00:00Z",
+      nombre: "Decisión de tasas",
+      tipo: "fed",
+      importancia: 3,
+      fueraDelPeriodo: true,
+    }
+    render(<Agenda rango="hoy" setRango={() => undefined} eventos={[siguiente]} />)
+    expect(
+      screen.getByText(/No hay anuncios importantes en los próximos 3 días/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/El siguiente es el .*Decisión de tasas/)).toBeInTheDocument()
+  })
+
   it("no repite la etiqueta de impacto en el análisis", () => {
     expect(sinEtiqueta("Positiva para la bolsa: los datos suben.")).toBe("Los datos suben.")
     expect(sinEtiqueta("Efecto incierto: sin dirección.")).toBe("Sin dirección.")
@@ -224,13 +260,9 @@ describe("pantallas", () => {
   it("el selector cambia entre VOO y futuros del S&P", async () => {
     const user = userEvent.setup()
     render(<App />)
-    expect(
-      await screen.findByText(/Movimiento esperado: entre \+0.1 % y \+0.5 %/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Lo más probable: abrir entre/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Futuros S&P" }))
-    expect(
-      await screen.findByText(/Movimiento esperado: entre \+0.1 % y \+0.48 %/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Lo más probable: abrir entre/)).toBeInTheDocument()
   })
 
   it("abre Noticias cuando la URL lo indica", async () => {

@@ -22,6 +22,8 @@ export interface Prediccion {
   rangoBajoPct: number
   rangoAltoPct: number
   explicacion: string
+  /** Momento en que el pipeline terminó esta predicción. */
+  generadaEn?: string
 }
 
 export interface RangoDia {
@@ -52,6 +54,7 @@ export interface HoyDatos {
   metodo: string
   aciertoHistorico: number
   rango?: RangoDia
+  cierreAnterior?: number
   enVivo?: PrecioEnVivo
   mercados: Array<{ nombre: string; valor: string; variacion: number }>
 }
@@ -82,6 +85,8 @@ export interface EventoEconomico {
   importancia: number
   previsto?: string
   real?: string
+  /** El evento se muestra como referencia, pero queda fuera del periodo elegido. */
+  fueraDelPeriodo?: boolean
 }
 
 export interface SimulacionDatos {
@@ -149,6 +154,7 @@ const premarket = (activo: Activo): Prediccion => ({
   variacionEsperadaPct: activo === "VOO" ? 0.3 : 0.28,
   rangoBajoPct: 0.1,
   rangoAltoPct: activo === "VOO" ? 0.5 : 0.48,
+  generadaEn: "2026-12-14T14:15:00Z",
   explicacion:
     "Los futuros ES suben durante la noche, mientras Europa acompaña el movimiento. Los rendimientos a 10 años suben levemente y moderan la señal.",
 })
@@ -163,6 +169,7 @@ const nocturna = (activo: Activo): Prediccion => ({
   variacionEsperadaPct: 0,
   rangoBajoPct: -0.7,
   rangoAltoPct: 0.7,
+  generadaEn: "2026-12-14T21:30:00Z",
   explicacion:
     "No hay señal operable al cierre: históricamente la probabilidad de alza nocturna es cercana a 56 %.",
 })
@@ -189,6 +196,7 @@ export const datosEjemplo: FuenteDatos = {
       metodo: "Señal: futuros ES (variación nocturna)",
       aciertoHistorico: 0.85,
       rango: activo === "VOO" ? rangoEjemplo : undefined,
+      cierreAnterior: activo === "VOO" ? 609.61 : undefined,
       enVivo:
         activo === "VOO"
           ? {
@@ -443,6 +451,7 @@ function aPrediccion(fila: Fila): Prediccion {
     rangoBajoPct: numero(fila.rango_bajo_pct),
     rangoAltoPct: numero(fila.rango_alto_pct),
     explicacion: String(fila.explicacion ?? "Sin explicación disponible."),
+    generadaEn: fila.generada_en ? String(fila.generada_en) : undefined,
   }
 }
 
@@ -621,6 +630,18 @@ export function datosSupabase(
     const fila = filas.find((valor) => valor.momento === "premarket") ?? filas[0]
     return fila ? aRangoDia(fila) : undefined
   }
+  const obtenerCierreAnterior = async (fechaObjetivo: string) => {
+    const { data, error } = await supabase
+      .from("precio_diario")
+      .select("fecha, cierre, serie:serie_id!inner(codigo)")
+      .eq("serie.codigo", "VOO")
+      .lt("fecha", fechaObjetivo)
+      .order("fecha", { ascending: false })
+      .limit(1)
+    if (error) throw error
+    const fila = ((data ?? []) as unknown as Fila[])[0]
+    return fila ? numero(fila.cierre) : undefined
+  }
   const obtenerEnVivo = async (): Promise<PrecioEnVivo | undefined> => {
     const [puntual, diarios] = await Promise.all([
       supabase
@@ -659,12 +680,15 @@ export function datosSupabase(
         obtenerPrediccion(activo, "nocturna"),
       ])
       const senal = preFila ?? nocheFila
-      const [mercados, rango, enVivo] = await Promise.all([
+      const [mercados, rango, enVivo, cierreAnterior] = await Promise.all([
         obtenerMercados(preFila),
         activo === "VOO" && senal
           ? obtenerRango(String(senal.fecha_objetivo))
           : Promise.resolve(undefined),
         activo === "VOO" ? obtenerEnVivo() : Promise.resolve(undefined),
+        activo === "VOO" && senal
+          ? obtenerCierreAnterior(String(senal.fecha_objetivo))
+          : Promise.resolve(undefined),
       ])
       return {
         activo,
@@ -673,6 +697,7 @@ export function datosSupabase(
         metodo: "Señal: futuros ES (variación nocturna)",
         aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
         rango,
+        cierreAnterior,
         enVivo,
         mercados,
       }
@@ -722,15 +747,24 @@ export function datosSupabase(
       const ahora = new Date()
       const hasta = new Date(ahora.getTime() + (rango === "hoy" ? 3 : 7) * 86_400_000)
       const limite = 50
-      const { data, error } = await supabase
-        .from("evento_economico")
-        .select("*")
-        .gte("fecha_hora", ahora.toISOString())
-        .lte("fecha_hora", hasta.toISOString())
-        .order("fecha_hora")
-        .limit(limite)
-      if (error) throw error
-      return ((data ?? []) as unknown as Fila[]).map((f) => ({
+      const [enPeriodo, siguiente] = await Promise.all([
+        supabase
+          .from("evento_economico")
+          .select("*")
+          .gte("fecha_hora", ahora.toISOString())
+          .lte("fecha_hora", hasta.toISOString())
+          .order("fecha_hora")
+          .limit(limite),
+        supabase
+          .from("evento_economico")
+          .select("*")
+          .gt("fecha_hora", hasta.toISOString())
+          .gte("importancia", 3)
+          .order("fecha_hora")
+          .limit(1),
+      ])
+      for (const respuesta of [enPeriodo, siguiente]) if (respuesta.error) throw respuesta.error
+      const aEvento = (f: Fila, fueraDelPeriodo = false): EventoEconomico => ({
         id: numero(f.id),
         fechaHora: String(f.fecha_hora),
         nombre: String(f.nombre),
@@ -738,7 +772,12 @@ export function datosSupabase(
         importancia: numero(f.importancia),
         previsto: f.previsto ? String(f.previsto) : undefined,
         real: f.real ? String(f.real) : undefined,
-      }))
+        fueraDelPeriodo,
+      })
+      return [
+        ...((enPeriodo.data ?? []) as unknown as Fila[]).map((f) => aEvento(f)),
+        ...((siguiente.data ?? []) as unknown as Fila[]).map((f) => aEvento(f, true)),
+      ]
     },
     async noticias() {
       const desde = new Date(Date.now() - 72 * 60 * 60_000).toISOString()
