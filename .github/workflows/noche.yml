@@ -1,9 +1,7 @@
 name: Predicción nocturna
 
 on:
-  schedule:
-    - cron: "33 20 * * 1-5"
-    - cron: "33 21 * * 1-5"
+  # Lo lanza el reloj de Supabase (pg_cron, ADR-025): los crons de GitHub no se disparaban.
   workflow_dispatch:
     inputs:
       forzar:

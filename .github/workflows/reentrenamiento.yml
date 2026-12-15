@@ -1,8 +1,7 @@
 name: Reentrenamiento semanal
 
 on:
-  schedule:
-    - cron: "17 12 * * 0"
+  # Lo lanza el reloj de Supabase (pg_cron, ADR-025): los crons de GitHub no se disparaban.
   workflow_dispatch:
 
 concurrency:

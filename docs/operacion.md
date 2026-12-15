@@ -24,7 +24,13 @@ Los horarios evitan a propósito los minutos :00, :30 y :45: GitHub retrasa o de
 que son los más cargados. Aun así GitHub no garantiza la hora exacta (puede demorarse varios minutos); la ventana
 de la mañana acepta hasta las 9:29 ET.
 
-Cada workflow tiene dos crons en UTC (uno para el horario de invierno y otro para el de verano). El primer paso,
+**Quién los lanza (ADR-025):** el reloj de Supabase (`pg_cron`) llama a la API de GitHub a cada hora indicada. Para
+ver si el reloj disparó: `select jobname, status, start_time from cron.job_run_details d join cron.job j using (jobid)
+order by start_time desc limit 10;` y la respuesta de GitHub en `net._http_response` (`status_code` 204 = lanzado).
+**Renovar el token** (vence al año): crear uno nuevo con *Actions: Read and write* solo en este repo y ejecutar
+`select vault.update_secret((select id from vault.secrets where name = 'github_reloj_token'), '<token nuevo>');`.
+
+Cada tarea tiene dos horarios en UTC (uno para el horario de invierno y otro para el de verano). El primer paso,
 `uv run python -m apertura.produccion ventana manana|noche`, decide cuál de los dos hace el trabajo. Ver [[glosario]]: *cron*,
 *workflow*, *calendario bursátil*.
 
