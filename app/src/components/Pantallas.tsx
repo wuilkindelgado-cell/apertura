@@ -38,6 +38,7 @@ import type {
   NoticiaDatos,
   SimulacionDatos,
 } from "@/lib/datos"
+import { animoDelDia } from "@/lib/datos/animo"
 import { formatoHoras, primeraMayuscula } from "@/lib/formato"
 import {
   activarAvisos,
@@ -189,11 +190,15 @@ export function Hoy({
         (manana.direccion === "alza" ? "suba" : "baje") +
         "."
   const [ahora] = useState(() => Date.now())
-  const noticiasImportantes = noticias.filter(
-    (noticia) =>
-      noticia.importancia === 3 &&
-      ahora - new Date(noticia.publicadaEn).getTime() <= 24 * 60 * 60_000,
-  )
+  const noticiasImportantes = noticias
+    .filter((noticia) => {
+      const publicadaEn = new Date(noticia.publicadaEn).getTime()
+      return (
+        noticia.importancia === 3 && publicadaEn >= ahora - 24 * 60 * 60_000 && publicadaEn <= ahora
+      )
+    })
+    .sort((a, b) => new Date(b.publicadaEn).getTime() - new Date(a.publicadaEn).getTime())
+  const noticiasDestacadas = noticiasImportantes.slice(0, 3)
 
   return (
     <section aria-labelledby="titulo-hoy">
@@ -293,41 +298,52 @@ export function Hoy({
           </p>
         </CardContent>
       </Card>
-      {noticiasImportantes.length > 0 && (
-        <Card className="important-news-card">
-          <CardContent>
-            <strong>
-              <AlertTriangle size={17} aria-hidden="true" /> {noticiasImportantes.length} noticia
-              {noticiasImportantes.length === 1 ? "" : "s"} importante
-              {noticiasImportantes.length === 1 ? "" : "s"} hoy
-            </strong>
-            <p>{noticiasImportantes[0].resumen ?? noticiasImportantes[0].titulo}</p>
-            {noticiasImportantes[0].impacto && (
-              <span className={"mini-impact impact-" + noticiasImportantes[0].impacto}>
-                {IMPACTO[noticiasImportantes[0].impacto].titulo}
-              </span>
-            )}
-            <Button variant="link" onClick={alVerNoticias}>
-              Ver noticias →
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-      <Card className="neutral-card">
+      <div className="section-heading">
+        <h2>Lo que está pasando</h2>
+      </div>
+      <Card className="important-news-card">
+        <CardHeader>
+          <CardTitle className="important-news-title">
+            <AlertTriangle size={17} aria-hidden="true" /> {noticiasImportantes.length} noticia
+            {noticiasImportantes.length === 1 ? "" : "s"} importante
+            {noticiasImportantes.length === 1 ? "" : "s"} hoy
+          </CardTitle>
+        </CardHeader>
         <CardContent>
-          <span className="tomorrow-icon" aria-hidden="true">
-            <MoonStar size={18} />
-          </span>
-          <div>
-            <strong>Mañana</strong>
-            <span>{ideaManana}</span>
-          </div>
+          {noticiasDestacadas.length === 0 ? (
+            <p className="important-news-empty">
+              Sin noticias importantes en las últimas 24 horas.
+            </p>
+          ) : (
+            <div className="important-news-list">
+              {noticiasDestacadas.map((noticia) => {
+                const impacto = IMPACTO[noticia.impacto ?? "neutral"]
+                return (
+                  <div className="important-news-row" key={noticia.id}>
+                    <span
+                      className={"important-news-impact impact-" + (noticia.impacto ?? "neutral")}
+                      aria-hidden="true"
+                    >
+                      <impacto.Icono size={18} strokeWidth={2.4} />
+                    </span>
+                    <div>
+                      <p className="important-news-copy">{noticia.resumen ?? noticia.titulo}</p>
+                      <small>{impacto.titulo}</small>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <Button variant="link" onClick={alVerNoticias}>
+            Ver todas las noticias →
+          </Button>
         </CardContent>
       </Card>
       {mercados.length > 0 && (
         <>
           <div className="section-heading">
-            <h2>El mundo esta mañana</h2>
+            <h2>Mercados del mundo</h2>
           </div>
           <Card className="market-card">
             <CardContent>
@@ -348,6 +364,20 @@ export function Hoy({
           </Card>
         </>
       )}
+      <div className="section-heading">
+        <h2>Para mañana</h2>
+      </div>
+      <Card className="neutral-card">
+        <CardContent>
+          <span className="tomorrow-icon" aria-hidden="true">
+            <MoonStar size={18} />
+          </span>
+          <div>
+            <strong>Mañana</strong>
+            <span>{ideaManana}</span>
+          </div>
+        </CardContent>
+      </Card>
       <p className="legal">
         <Info size={15} /> Esto no es asesoría financiera.
       </p>
@@ -543,6 +573,36 @@ export function Resultados({
   )
 }
 
+function claveDiaNuevaYork(fecha: string) {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "America/New_York",
+  }).formatToParts(new Date(fecha))
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? ""
+  return `${valor("year")}-${valor("month")}-${valor("day")}`
+}
+
+function etiquetaAgenda(fecha: string) {
+  const hoy = claveDiaNuevaYork(new Date().toISOString())
+  const manana = claveDiaNuevaYork(new Date(Date.now() + 86_400_000).toISOString())
+  const dia = claveDiaNuevaYork(fecha)
+  if (dia === hoy) return "Hoy"
+  if (dia === manana) return "Mañana"
+  const partes = new Intl.DateTimeFormat("es-PE", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    timeZone: "America/New_York",
+  }).formatToParts(new Date(fecha))
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? ""
+  const mes = valor("month")
+  return `${primeraMayuscula(valor("weekday"))} ${valor("day")} ${
+    mes.endsWith(".") ? mes : `${mes}.`
+  }`
+}
+
 export function Agenda({
   eventos,
   rango,
@@ -553,6 +613,11 @@ export function Agenda({
   setRango: (r: "hoy" | "semana") => void
 }) {
   const importancia = (valor: number) => (valor >= 3 ? "Alta" : valor === 2 ? "Media" : "Baja")
+  const eventosPorDia = eventos.reduce<Map<string, EventoEconomico[]>>((grupos, evento) => {
+    const dia = claveDiaNuevaYork(evento.fechaHora)
+    grupos.set(dia, [...(grupos.get(dia) ?? []), evento])
+    return grupos
+  }, new Map())
   return (
     <section aria-labelledby="titulo-agenda">
       <h1 id="titulo-agenda">Agenda</h1>
@@ -568,27 +633,34 @@ export function Agenda({
       {eventos.length === 0 ? (
         <p className="subtle vacio agenda-empty">No hay anuncios importantes en este periodo.</p>
       ) : (
-        <div className="event-list">
-          {eventos.map((evento) => {
-            const horas = formatoHoras(evento.fechaHora)
-            return (
-              <Card key={evento.id}>
-                <CardContent className="event">
-                  <Badge className={"importance-pill i-" + evento.importancia}>
-                    {importancia(evento.importancia)}
-                  </Badge>
-                  <div>
-                    <b>{evento.nombre}</b>
-                    <p>
-                      <time dateTime={evento.fechaHora}>{horas.et} Nueva York</time> · {horas.lima}{" "}
-                      Lima
-                    </p>
-                    {evento.previsto && <small>Previsto: {evento.previsto}</small>}
-                  </div>
+        <div className="agenda-days">
+          {[...eventosPorDia.values()].map((grupo) => (
+            <div className="agenda-day" key={claveDiaNuevaYork(grupo[0].fechaHora)}>
+              <h2>{etiquetaAgenda(grupo[0].fechaHora)}</h2>
+              <Card>
+                <CardContent className="event-day-card">
+                  {grupo.map((evento) => {
+                    const horas = formatoHoras(evento.fechaHora)
+                    return (
+                      <div className="event-row" key={evento.id}>
+                        <div className="event-times">
+                          <time dateTime={evento.fechaHora}>{horas.et} NY</time>
+                          <span>{horas.lima} Lima</span>
+                        </div>
+                        <div className="event-copy">
+                          <b>{evento.nombre}</b>
+                          {evento.previsto && <small>Previsto: {evento.previsto}</small>}
+                        </div>
+                        <Badge className={"importance-pill i-" + evento.importancia}>
+                          {importancia(evento.importancia)}
+                        </Badge>
+                      </div>
+                    )
+                  })}
                 </CardContent>
               </Card>
-            )
-          })}
+            </div>
+          ))}
         </div>
       )}
     </section>
@@ -632,6 +704,8 @@ const IMPACTO = {
 
 export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
   const [filtro, setFiltro] = useState<"importantes" | "todas">("importantes")
+  const [ahora] = useState(() => Date.now())
+  const animo = animoDelDia(noticias, ahora)
   const filtradas =
     filtro === "importantes" ? noticias.filter((noticia) => noticia.importancia === 3) : noticias
   const porDia = filtradas.reduce<Map<string, NoticiaDatos[]>>((grupos, noticia) => {
@@ -643,6 +717,51 @@ export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
     <section aria-labelledby="titulo-noticias">
       <h1 id="titulo-noticias">Noticias</h1>
       <p className="subtle">Lo que puede mover la bolsa, resumido en simple.</p>
+      <Card className="mood-card">
+        <CardHeader>
+          <CardTitle>Ánimo del día</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className={"mood-message mood-" + animo.inclinacion}>
+            {animo.inclinacion === "alza"
+              ? "Las noticias inclinan al alza"
+              : animo.inclinacion === "baja"
+                ? "Las noticias inclinan a la baja"
+                : animo.inclinacion === "mixto"
+                  ? "Noticias mixtas: sin dirección clara"
+                  : "Aún no hay noticias de hoy"}
+          </p>
+          <div
+            className="mood-bar"
+            role="img"
+            aria-label={`${animo.positivas} positivas, ${animo.inciertas} inciertas y ${animo.negativas} negativas`}
+          >
+            {animo.total > 0 && (
+              <>
+                <span
+                  className="mood-positive"
+                  style={{ width: `${(animo.positivas / animo.total) * 100}%` }}
+                />
+                <span
+                  className="mood-neutral"
+                  style={{ width: `${(animo.inciertas / animo.total) * 100}%` }}
+                />
+                <span
+                  className="mood-negative"
+                  style={{ width: `${(animo.negativas / animo.total) * 100}%` }}
+                />
+              </>
+            )}
+          </div>
+          <p className="mood-legend">
+            {animo.positivas} positiva{animo.positivas === 1 ? "" : "s"} · {animo.inciertas}{" "}
+            incierta
+            {animo.inciertas === 1 ? "" : "s"} · {animo.negativas} negativa
+            {animo.negativas === 1 ? "" : "s"}
+          </p>
+          <small className="mood-note">Las importantes pesan más. No es una predicción.</small>
+        </CardContent>
+      </Card>
       <Tabs value={filtro} onValueChange={(valor) => setFiltro(valor as "importantes" | "todas")}>
         <TabsList>
           <TabsTrigger value="importantes">Importantes</TabsTrigger>
@@ -778,7 +897,10 @@ export function Ajustes({
   return (
     <section aria-labelledby="titulo-ajustes">
       <h1 id="titulo-ajustes">Ajustes</h1>
-      <h2>Avisos</h2>
+      <p className="subtle">Avisos y cómo funciona la app.</p>
+      <div className="section-heading">
+        <h2>Avisos</h2>
+      </div>
       {estadoAviso === "inactivos" && (
         <Card className="avisos-card">
           <CardContent>
@@ -865,6 +987,9 @@ export function Ajustes({
           ))}
         </CardContent>
       </Card>
+      <div className="section-heading">
+        <h2>Sobre la app</h2>
+      </div>
       <details className="info-details">
         <summary>¿Cómo funciona Apertura?</summary>
         <p>
@@ -877,20 +1002,25 @@ export function Ajustes({
         <p>Esto no es asesoría financiera.</p>
       </details>
       {datos.rol === "admin" && estado && (
-        <details className="info-details">
-          <summary>Estado del sistema</summary>
-          {estado.tareas.map((tarea) => (
-            <div className="pipeline" key={tarea.tarea + "-" + tarea.inicio}>
-              <span>
-                <b>{nombresTarea[tarea.tarea] ?? tarea.tarea}</b>
-                <small>{formatoHoras(tarea.inicio).et} Nueva York</small>
-              </span>
-              <Badge variant={tarea.estado === "ok" ? "secondary" : "destructive"}>
-                {tarea.estado === "ok" ? "Bien" : "Falló"}
-              </Badge>
-            </div>
-          ))}
-        </details>
+        <>
+          <div className="section-heading">
+            <h2>Estado del sistema</h2>
+          </div>
+          <details className="info-details">
+            <summary>Ver estado</summary>
+            {estado.tareas.map((tarea) => (
+              <div className="pipeline" key={tarea.tarea + "-" + tarea.inicio}>
+                <span>
+                  <b>{nombresTarea[tarea.tarea] ?? tarea.tarea}</b>
+                  <small>{formatoHoras(tarea.inicio).et} Nueva York</small>
+                </span>
+                <Badge variant={tarea.estado === "ok" ? "secondary" : "destructive"}>
+                  {tarea.estado === "ok" ? "Bien" : "Falló"}
+                </Badge>
+              </div>
+            ))}
+          </details>
+        </>
       )}
     </section>
   )

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Agenda, Ajustes, Hoy, Noticias, Resultados, sinEtiqueta } from "./Pantallas"
 import { datosEjemplo } from "@/lib/datos"
@@ -11,6 +11,20 @@ describe("pantallas", () => {
     render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
     expect(screen.getByText("Probablemente SUBA")).toBeInTheDocument()
     expect(screen.getByText("Esto no es asesoría financiera.")).toBeInTheDocument()
+  })
+
+  it("separa Hoy en noticias, mercados y mañana", async () => {
+    const datos = await datosEjemplo.hoy("VOO")
+    render(
+      <Hoy
+        datos={datos}
+        explicacion={await datosEjemplo.explicacion(datos.premarket.id)}
+        noticias={await datosEjemplo.noticias()}
+      />,
+    )
+    expect(screen.getByRole("heading", { name: "Lo que está pasando" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Mercados del mundo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Para mañana" })).toBeInTheDocument()
   })
 
   it("renderiza Resultados con operaciones", async () => {
@@ -57,6 +71,41 @@ describe("pantallas", () => {
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument()
   })
 
+  it("agrupa la Agenda en una tarjeta por día", () => {
+    const { container } = render(
+      <Agenda
+        rango="semana"
+        setRango={() => undefined}
+        eventos={[
+          {
+            id: 1,
+            fechaHora: "2025-01-13T15:00:00Z",
+            nombre: "Primer anuncio",
+            tipo: "macro",
+            importancia: 3,
+          },
+          {
+            id: 2,
+            fechaHora: "2025-01-13T18:00:00Z",
+            nombre: "Segundo anuncio",
+            tipo: "macro",
+            importancia: 2,
+          },
+          {
+            id: 3,
+            fechaHora: "2025-01-14T15:00:00Z",
+            nombre: "Anuncio del jueves",
+            tipo: "macro",
+            importancia: 1,
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByRole("heading", { name: "Lunes 13 ene." })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Martes 14 ene." })).toBeInTheDocument()
+    expect(container.querySelectorAll(".agenda-day")).toHaveLength(2)
+  })
+
   it("no repite la etiqueta de impacto en el análisis", () => {
     expect(sinEtiqueta("Positiva para la bolsa: los datos suben.")).toBe("Los datos suben.")
     expect(sinEtiqueta("Efecto incierto: sin dirección.")).toBe("Sin dirección.")
@@ -73,9 +122,11 @@ describe("pantallas", () => {
     await user.click(screen.getByRole("tab", { name: "Todas" }))
     expect(screen.getByText(/empresas tecnológicas/i)).toBeInTheDocument()
 
-    render(<Noticias noticias={[]} />)
+    const vacia = within(render(<Noticias noticias={[]} />).container)
+    expect(vacia.getByText("Ánimo del día")).toBeInTheDocument()
+    expect(vacia.getByText("Aún no hay noticias de hoy")).toBeInTheDocument()
     expect(
-      screen.getByText("No hubo noticias de alto impacto en los últimos 3 días."),
+      vacia.getByText("No hubo noticias de alto impacto en los últimos 3 días."),
     ).toBeInTheDocument()
   })
 
@@ -89,7 +140,7 @@ describe("pantallas", () => {
       />,
     )
     expect(screen.getByText(/2 noticias importantes hoy/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Ver noticias →" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ver todas las noticias →" })).toBeInTheDocument()
   })
 
   it("muestra horas de Nueva York y Lima", () => {
