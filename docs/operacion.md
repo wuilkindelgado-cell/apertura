@@ -57,6 +57,11 @@ guarda noticias RSS nuevas, analiza las pendientes de las últimas 48 horas en l
 tres alertas de importancia 3 publicadas en las tres horas previas. Se puede forzar desde **Actions → Noticias frecuentes
 → Run workflow** o localmente con `uv run python -m apertura.noticias_job`.
 
+Para el análisis con Gemini, configura el secreto `GEMINI_API_KEY` y, opcionalmente, las variables de repositorio
+`GEMINI_MODELO` y `GEMINI_MODELO_RESPALDO`. La primera selecciona el modelo principal y la segunda el de respaldo; si
+no se definen, se usan `gemini-flash-latest` y `gemini-flash-lite-latest`, respectivamente. Ante un 429, un error 5xx o
+un timeout, el job prueba una vez el modelo de respaldo; si ambos fallan, continúa con las reglas gratuitas.
+
 ## Si algo falla
 
 1. GitHub abre un issue con la etiqueta `fallo-pipeline` (o comenta el que ya está abierto) con el enlace a la corrida.

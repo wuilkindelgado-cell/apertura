@@ -21,6 +21,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+      GEMINI_MODELO_RESPALDO: ${{ vars.GEMINI_MODELO_RESPALDO }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
     steps:

@@ -146,14 +146,21 @@ def _prompt(noticias: Iterable[dict[str, object]]) -> str:
 
 def _respuesta_gemini(cliente: httpx.Client, noticias: list[dict[str, object]]) -> list[dict[str, object]]:
     clave = os.environ["GEMINI_API_KEY"]
-    modelo = os.getenv("GEMINI_MODELO") or "gemini-flash-latest"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+    modelos = list(
+        dict.fromkeys(
+            [
+                os.getenv("GEMINI_MODELO") or "gemini-flash-latest",
+                os.getenv("GEMINI_MODELO_RESPALDO") or "gemini-flash-lite-latest",
+            ]
+        )
+    )
     carga = {
         "contents": [{"parts": [{"text": _prompt(noticias)}]}],
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": ESQUEMA_RESPUESTA},
     }
     ultimo_error: Exception | None = None
-    for intento in range(2):
+    for modelo in modelos:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         try:
             respuesta = cliente.post(url, headers={"x-goog-api-key": clave}, json=carga, timeout=60)
             respuesta.raise_for_status()
@@ -161,12 +168,19 @@ def _respuesta_gemini(cliente: httpx.Client, noticias: list[dict[str, object]]) 
             datos = json.loads(texto)
             if not isinstance(datos, list):
                 raise ValueError("Gemini no devolvió una lista")
+            REGISTRO.info("Gemini respondió con el modelo %s", modelo)
             return [dato for dato in datos if isinstance(dato, dict)]
         except httpx.HTTPStatusError as error:
             ultimo_error = error
-            if (error.response.status_code == 429 or error.response.status_code >= 500) and intento == 0:
+            codigo = error.response.status_code
+            if codigo in {404, 429} or codigo >= 500:  # 404: el modelo se retiró, probar el respaldo
                 continue
+            if codigo in {400, 401, 403}:
+                REGISTRO.warning("Gemini respondió con código %s", codigo)
             break
+        except httpx.TimeoutException as error:
+            ultimo_error = error
+            continue
         except (httpx.HTTPError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             ultimo_error = error
             break
