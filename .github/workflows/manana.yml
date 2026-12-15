@@ -66,6 +66,9 @@ jobs:
       - name: Generar predicción premarket
         if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
         working-directory: pipeline
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: uv run python -m apertura.produccion manana ${{ inputs.forzar == true && '--forzar' || '' }}
       - name: Provocar fallo de prueba
         if: inputs.provocar_fallo == true

@@ -205,10 +205,13 @@ def ejecutar_calendario(conn, tarea: str = "calendario") -> None:
         ejecucion.registros = _ingestar_calendario(conn)
 
 
-def ejecutar_noticias(conn, tarea: str = "noticias") -> None:
-    """Ejecuta y registra la ingesta RSS de noticias."""
+def ejecutar_noticias(conn, tarea: str = "noticias", *, registrar: bool = True) -> int:
+    """Ejecuta la ingesta RSS y opcionalmente registra su propia ejecución."""
+    if not registrar:
+        return _ingestar_noticias(conn)
     with registrar_ejecucion(conn, tarea) as ejecucion:
         ejecucion.registros = _ingestar_noticias(conn)
+    return ejecucion.registros
 
 
 def ejecutar_puntual(conn, fecha: date, hora_et: str) -> None:
