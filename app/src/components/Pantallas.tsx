@@ -614,6 +614,15 @@ function etiquetaDia(fecha: string) {
   return fechaCorta.format(fechaNoticia)
 }
 
+/** El análisis ya trae "Positiva para la bolsa: …"; esa etiqueta se muestra arriba, no se repite. */
+export function sinEtiqueta(analisis: string) {
+  const texto = analisis.replace(
+    /^(?:(?:positiva|negativa) para la bolsa|efecto incierto)\s*:\s*/i,
+    "",
+  )
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
 const IMPACTO = {
   sube: { titulo: "Positiva para la bolsa", Icono: TrendingUp },
   baja: { titulo: "Negativa para la bolsa", Icono: TrendingDown },
@@ -674,7 +683,7 @@ export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
                     {noticia.analisis && (
                       <span className="news-why">
                         <small>Cómo podría afectar</small>
-                        {noticia.analisis}
+                        {sinEtiqueta(noticia.analisis)}
                       </span>
                     )}
                     <span className="news-foot">

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Agenda, Ajustes, Hoy, Noticias, Resultados } from "./Pantallas"
+import { Agenda, Ajustes, Hoy, Noticias, Resultados, sinEtiqueta } from "./Pantallas"
 import { datosEjemplo } from "@/lib/datos"
 import { formatoHoras } from "@/lib/formato"
 import App from "@/App"
@@ -55,6 +55,12 @@ describe("pantallas", () => {
     )
     expect(screen.getByRole("heading", { name: "Agenda" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument()
+  })
+
+  it("no repite la etiqueta de impacto en el análisis", () => {
+    expect(sinEtiqueta("Positiva para la bolsa: los datos suben.")).toBe("Los datos suben.")
+    expect(sinEtiqueta("Efecto incierto: sin dirección.")).toBe("Sin dirección.")
+    expect(sinEtiqueta("Una menor inflación ayuda.")).toBe("Una menor inflación ayuda.")
   })
 
   it("muestra noticias importantes, todas y el estado vacío", async () => {
