@@ -35,7 +35,9 @@ Para abrirlo en Android Studio: `npx cap open android` desde `app/`.
 ## Íconos
 
 Generados con `npx @capacitor/assets generate --android` desde `app/assets/`:
-`icon-foreground.png` (líneas sobre fondo transparente), `icon-background.png` (color `#0f766e`) e `icon-only.png`.
+`icon-foreground.png` (flecha 3D sobre fondo transparente), `icon-background.png` (degradado azul noche → verde azulado) e `icon-only.png`.
+Las tres imágenes salen de Blender: `D:\blender.exe -b -P app/assets/fuente/icono.py -- app/assets` (≈1,5 min en CPU).
+Los íconos de la PWA (`public/`) se recortan de `icon-only.png`.
 Android recorta el frente con la forma de cada fabricante (círculo, gota…): es un **ícono adaptativo**.
 
 ## Verificado (2026-12-14)
