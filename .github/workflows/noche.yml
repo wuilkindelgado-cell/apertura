@@ -2,8 +2,8 @@ name: Predicción nocturna
 
 on:
   schedule:
-    - cron: "35 20 * * 1-5"
-    - cron: "35 21 * * 1-5"
+    - cron: "33 20 * * 1-5"
+    - cron: "33 21 * * 1-5"
   workflow_dispatch:
     inputs:
       forzar:
