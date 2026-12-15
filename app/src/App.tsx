@@ -23,7 +23,13 @@ import {
   Hoy,
   Simulacion,
 } from "@/components/Pantallas"
-import { supabaseAuth, enviarEnlaceMagico, sesionInicial, usaSupabase } from "@/lib/auth"
+import {
+  supabaseAuth,
+  enviarEnlaceMagico,
+  sesionInicial,
+  usaSupabase,
+  verificarCodigo,
+} from "@/lib/auth"
 import {
   esModoDemo,
   fuenteDatos,
@@ -50,17 +56,34 @@ const navegacion: Array<{ id: Pagina; etiqueta: string; icono: typeof Home }> = 
 
 function Login() {
   const [email, setEmail] = useState("")
-  const [estado, setEstado] = useState<"idle" | "enviando" | "enviado" | "error">("idle")
+  const [codigo, setCodigo] = useState("")
+  const [estado, setEstado] = useState<"idle" | "enviando" | "enviado" | "verificando" | "error">(
+    "idle",
+  )
   const [error, setError] = useState("")
+  const [codigoEnviado, setCodigoEnviado] = useState(false)
+  const fallo = (cause: unknown, mensaje: string) => {
+    setError(cause instanceof Error ? cause.message : mensaje)
+    setEstado("error")
+  }
   const enviar = async (event: React.FormEvent) => {
     event.preventDefault()
     setEstado("enviando")
     try {
       await enviarEnlaceMagico(email)
+      setCodigoEnviado(true)
       setEstado("enviado")
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo enviar el enlace.")
-      setEstado("error")
+      fallo(cause, "No se pudo enviar el correo.")
+    }
+  }
+  const verificar = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setEstado("verificando")
+    try {
+      await verificarCodigo(email, codigo)
+    } catch (cause) {
+      fallo(cause, "El código no es válido o ya venció.")
     }
   }
   return (
@@ -70,25 +93,59 @@ function Login() {
       </div>
       <h1>Apertura</h1>
       <p>Señales transparentes para VOO y futuros ES.</p>
-      <form onSubmit={enviar} className="login-card">
-        <h2>Solo por invitación</h2>
-        <p>Ingresa el correo que recibió la invitación.</p>
-        <Label htmlFor="email">Correo electrónico</Label>
-        <Input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="correo@ejemplo.com"
-        />
-        <Button type="submit" disabled={estado === "enviando"}>
-          {estado === "enviando" ? "Enviando…" : "Enviar enlace mágico"}
-        </Button>
-        {estado === "enviado" && <p className="positive">Revisa tu correo para continuar.</p>}
-        {estado === "error" && <p className="negative">{error}</p>}
-      </form>
+      {!codigoEnviado ? (
+        <form onSubmit={enviar} className="login-card">
+          <h2>Solo por invitación</h2>
+          <p>Ingresa el correo que recibió la invitación.</p>
+          <Label htmlFor="email">Correo electrónico</Label>
+          <Input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="correo@ejemplo.com"
+          />
+          <Button type="submit" disabled={estado === "enviando"}>
+            {estado === "enviando" ? "Enviando…" : "Enviarme un código"}
+          </Button>
+          {estado === "error" && <p className="negative">{error}</p>}
+        </form>
+      ) : (
+        <form onSubmit={verificar} className="login-card">
+          <h2>Revisa tu correo</h2>
+          <p>
+            Escribe el código que llegó a <b>{email}</b> (o toca el enlace del correo si estás en el
+            navegador).
+          </p>
+          <Label htmlFor="codigo">Código</Label>
+          <Input
+            id="codigo"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            value={codigo}
+            onChange={(e) => setCodigo(e.target.value)}
+            placeholder="12345678"
+          />
+          <Button type="submit" disabled={estado === "verificando"}>
+            {estado === "verificando" ? "Verificando…" : "Entrar"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setCodigoEnviado(false)
+              setCodigo("")
+              setEstado("idle")
+            }}
+          >
+            Usar otro correo
+          </Button>
+          {estado === "error" && <p className="negative">{error}</p>}
+        </form>
+      )}
       <p className="legal">No es asesoría financiera.</p>
     </main>
   )
