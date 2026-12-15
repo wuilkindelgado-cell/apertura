@@ -122,6 +122,7 @@ describe("selección de fuente de datos", () => {
       const cadena = {
         select: vi.fn(),
         eq: vi.fn(),
+        lt: vi.fn(),
         in: vi.fn(),
         order: vi.fn(),
         limit: vi.fn(),
@@ -129,6 +130,7 @@ describe("selección de fuente de datos", () => {
       }
       cadena.select.mockReturnValue(cadena)
       cadena.eq.mockReturnValue(cadena)
+      cadena.lt.mockReturnValue(cadena)
       cadena.in.mockReturnValue(cadena)
       cadena.order.mockReturnValue(cadena)
       cadena.limit.mockReturnValue(cadena)
@@ -138,6 +140,7 @@ describe("selección de fuente de datos", () => {
       id: 1,
       fecha_objetivo: "2026-12-14",
       momento: "premarket",
+      generada_en: "2026-12-14T14:17:00Z",
       modelo: { acierto_backtest: 0.87 },
       serie: { codigo: "VOO" },
     })
@@ -156,6 +159,7 @@ describe("selección de fuente de datos", () => {
     const datos = await datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO")
 
     expect(datos.aciertoHistorico).toBe(0.87)
+    expect(datos.premarket.generadaEn).toBe("2026-12-14T14:17:00Z")
     expect(consultaPremarket.select).toHaveBeenCalledWith(
       "*, serie:serie_id!inner(codigo), modelo:modelo_id(acierto_backtest)",
     )
@@ -178,6 +182,53 @@ describe("selección de fuente de datos", () => {
     ).resolves.toMatchObject({
       aciertoHistorico: 0,
     })
+  })
+
+  it("conserva el siguiente anuncio importante que queda fuera del periodo", async () => {
+    const cadena = (data: unknown) => {
+      const consulta = {
+        select: vi.fn(),
+        gte: vi.fn(),
+        lte: vi.fn(),
+        gt: vi.fn(),
+        order: vi.fn(),
+        limit: vi.fn().mockResolvedValue({ data, error: null }),
+      }
+      consulta.select.mockReturnValue(consulta)
+      consulta.gte.mockReturnValue(consulta)
+      consulta.lte.mockReturnValue(consulta)
+      consulta.gt.mockReturnValue(consulta)
+      consulta.order.mockReturnValue(consulta)
+      return consulta
+    }
+    const periodo = cadena([])
+    const siguiente = cadena([
+      {
+        id: 3,
+        fecha_hora: "2026-12-25T15:00:00Z",
+        nombre: "Decisión de tasas",
+        tipo: "fed",
+        importancia: 3,
+      },
+    ])
+    cliente.from.mockReturnValueOnce(periodo).mockReturnValueOnce(siguiente)
+
+    await expect(
+      datosSupabase("https://ejemplo.supabase.co", "clave").calendario("hoy"),
+    ).resolves.toEqual([
+      {
+        id: 3,
+        fechaHora: "2026-12-25T15:00:00Z",
+        nombre: "Decisión de tasas",
+        tipo: "fed",
+        importancia: 3,
+        previsto: undefined,
+        real: undefined,
+        fueraDelPeriodo: true,
+      },
+    ])
+    expect(siguiente.gt).toHaveBeenCalledWith("fecha_hora", expect.any(String))
+    expect(siguiente.limit).toHaveBeenCalledWith(1)
   })
 })
 

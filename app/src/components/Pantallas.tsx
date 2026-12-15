@@ -1,3 +1,4 @@
+import { Popover } from "radix-ui"
 import { useEffect, useState } from "react"
 import {
   Area,
@@ -42,6 +43,7 @@ import type {
 } from "@/lib/datos"
 import { animoDelDia } from "@/lib/datos/animo"
 import { estadoSenal, formatoHoras, primeraMayuscula } from "@/lib/formato"
+import { resumenDelDia } from "@/lib/resumen"
 import {
   activarAvisos,
   actualizarAvisos,
@@ -152,23 +154,49 @@ export function esPrecioEnVivoVisible(capturadoEn: string, ahora = new Date()) {
   return mercadoAbiertoNuevaYork(ahora) || ahora.getTime() - captura.getTime() <= 30 * 60_000
 }
 
-function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: number }) {
+function Rango({
+  bajo,
+  alto,
+  cierreAnterior,
+}: {
+  bajo: number
+  alto: number
+  cierreAnterior?: number
+}) {
   const limite = Math.max(Math.abs(bajo), Math.abs(alto), 0.5) * 1.25
   const posicion = (valor: number) => ((valor + limite) / (2 * limite)) * 100
+  const precio = (porcentaje: number) =>
+    cierreAnterior === undefined ? undefined : cierreAnterior * (1 + porcentaje / 100)
   return (
     <div className="range" aria-label={"Rango esperado de " + bajo + " a " + alto + " por ciento"}>
       <div className="range-track">
         <span
           style={{ left: posicion(bajo) + "%", width: posicion(alto) - posicion(bajo) + "%" }}
         />
-        <i style={{ left: posicion(centro) + "%" }} />
+        <i style={{ left: posicion(0) + "%" }} title="Cierre de ayer" />
       </div>
       <div className="range-meta">
-        <span>{conSigno(bajo)}</span>
-        <span className="range-center">Centro {conSigno(centro)}</span>
-        <span>{conSigno(alto)}</span>
+        <span>{precio(bajo) === undefined ? conSigno(bajo) : monedaDos.format(precio(bajo)!)}</span>
+        <span className="range-center">cierre de ayer</span>
+        <span>{precio(alto) === undefined ? conSigno(alto) : monedaDos.format(precio(alto)!)}</span>
       </div>
     </div>
+  )
+}
+
+/** Botón "¿Qué significa?": la explicación se dibuja fuera de la tarjeta y nunca se sale de la pantalla. */
+function Ayuda({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger className="info-help" aria-label={`Qué significa ${titulo}`}>
+        <Info size={15} aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="info-help-burbuja" sideOffset={6} collisionPadding={16}>
+          {children}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
@@ -194,7 +222,13 @@ function TarjetaRangoDia({
   return (
     <Card className="day-range-card">
       <CardHeader>
-        <CardTitle>{futuro ? "Rango de mañana" : "Rango de hoy"}</CardTitle>
+        <CardTitle>
+          {futuro ? "Rango de mañana" : "Rango de hoy"}{" "}
+          <Ayuda titulo="rango">
+            Entre qué precios suele moverse VOO durante el día, según qué tan agitado está el
+            mercado (VIX).
+          </Ayuda>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <p className="day-range-main">
@@ -215,6 +249,9 @@ function TarjetaRangoDia({
         </div>
         <div className="buy-cheap">
           <b>Para comprar más barato</b>
+          <Ayuda titulo="orden límite">
+            Una orden de compra que solo se ejecuta si el precio baja hasta el valor que eliges.
+          </Ayuda>
           <p>
             Orden límite en {monedaDos.format(rango.precioCompra)} ({conSigno(rango.caidaP20Pct)}{" "}
             bajo la apertura). Se alcanza ~1 de cada 6 días; si no se llena, no compras ese día.
@@ -288,7 +325,10 @@ function TarjetaEnVivo({
   return (
     <Card className="live-card">
       <CardHeader>
-        <CardTitle>{abierto ? "En vivo" : "Cierre de hoy"}</CardTitle>
+        <CardTitle>
+          {abierto ? "En vivo" : "Cierre de hoy"}{" "}
+          <Ayuda titulo="precio en vivo">El precio más reciente disponible de VOO.</Ayuda>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <strong className="live-price">VOO ahora: {monedaDos.format(datos.precio)}</strong>
@@ -351,10 +391,77 @@ const REGION: Record<string, string> = {
   "Hang Seng": "HK",
 }
 
-function nombreMercado(nombre: string) {
-  if (nombre === "Futuros ES") return "Futuros S&P 500"
-  if (nombre === "Rend. Tesoro 10a") return "Bono EE. UU. 10 años"
-  return nombre
+const NOMBRES_MERCADO: Record<string, [string, string]> = {
+  "Futuros ES": ["Futuros S&P 500", "EE. UU., operan de noche"],
+  "Euro Stoxx 50": ["Europa", "Euro Stoxx 50"],
+  "Nikkei 225": ["Japón", "Nikkei 225"],
+  DAX: ["Alemania", "DAX"],
+  "Rend. Tesoro 10a": ["Bono EE. UU. 10 años", "Si la tasa sube, suele pesar sobre la bolsa"],
+}
+
+function nombreMercado(nombre: string): [string, string | undefined] {
+  return NOMBRES_MERCADO[nombre] ?? [nombre, undefined]
+}
+
+function esFinDeSemanaNuevaYork(ahora: Date) {
+  const dia = parteNuevaYork(ahora, "weekday")
+  return dia === "Sat" || dia === "Sun"
+}
+
+function fechaDeSenal(fecha: string) {
+  return primeraMayuscula(fechaLarga.format(new Date(fecha + "T14:00:00Z")))
+}
+
+function horaLimaDeLaSenal(ahora: Date) {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(ahora)
+      .map((parte) => [parte.type, parte.value]),
+  )
+  const base = new Date(
+    Date.UTC(Number(partes.year), Number(partes.month) - 1, Number(partes.day), 9, 20),
+  )
+  const enNuevaYork = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(base)
+      .map((parte) => [parte.type, parte.value]),
+  )
+  const comoUtc = Date.UTC(
+    Number(enNuevaYork.year),
+    Number(enNuevaYork.month) - 1,
+    Number(enNuevaYork.day),
+    Number(enNuevaYork.hour),
+    Number(enNuevaYork.minute),
+  )
+  const objetivo = new Date(base.getTime() - (comoUtc - base.getTime()))
+  return new Intl.DateTimeFormat("es-PE", {
+    timeZone: "America/Lima",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(objetivo)
+}
+
+function horaNuevaYork(fecha: string) {
+  return new Intl.DateTimeFormat("es-PE", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(fecha))
 }
 
 const LINEA_DECORATIVA: Record<string, string> = {
@@ -399,14 +506,15 @@ export function Hoy({
   const manana = datos.nocturna
   const ideaManana =
     manana.direccion === "neutral"
-      ? "Todavía no hay señal para mañana. Históricamente sube " +
-        porcentaje.format(manana.probAlza) +
-        " de los días."
+      ? "Sin señal clara: de noche el modelo no sabe más que una moneda. La señal buena sale a las 9:20 a. m."
       : "Primera idea para mañana: probablemente " +
         (manana.direccion === "alza" ? "suba" : "baje") +
         "."
   const [ahora] = useState(() => Date.now())
-  const estadoHoy = estadoSenal(p.fecha, new Date(ahora))
+  const fechaActual = new Date(ahora)
+  const estadoHoy = estadoSenal(p.fecha, fechaActual)
+  const finDeSemana = esFinDeSemanaNuevaYork(fechaActual)
+  const animo = animoDelDia(noticias, ahora)
   const noticiasImportantes = noticias
     .filter((noticia) => {
       const publicadaEn = new Date(noticia.publicadaEn).getTime()
@@ -426,21 +534,49 @@ export function Hoy({
     esPrecioEnVivoVisible(datos.enVivo.capturadoEn, new Date(ahora))
       ? datos.enVivo
       : undefined
+  const cierreAnterior = datos.cierreAnterior ?? enVivo?.cierreAnterior
+  const resumen = resumenDelDia({
+    activo: datos.activo,
+    prediccion: p,
+    estadoSenal: estadoHoy,
+    rango: datos.rango,
+    cierreAnterior,
+    animo: animo.inclinacion,
+  })
+  const objetivoFuturo = claveDiaNuevaYork(p.fecha + "T14:00:00Z") > claveDiaNuevaYork(fechaActual)
+  const pregunta =
+    datos.activo === "VOO"
+      ? `¿Cómo abrirá VOO ${objetivoFuturo ? "mañana" : "hoy"}?`
+      : `¿Cómo abrirán los futuros del S&P 500 ${objetivoFuturo ? "mañana" : "hoy"}?`
+  const textoAviso = finDeSemana
+    ? `La bolsa está cerrada hoy. Ves la señal del ${fechaDeSenal(p.fecha).toLowerCase()}.`
+    : estadoHoy === "pendiente"
+      ? `La señal de hoy sale a las 9:20 a. m. de Nueva York (${horaLimaDeLaSenal(fechaActual)} en Lima). Mientras tanto ves la del ${fechaDeSenal(p.fecha).toLowerCase()}.`
+      : `Hoy no salió la señal. Ves la del ${fechaDeSenal(p.fecha).toLowerCase()}.`
 
   return (
     <section aria-labelledby="titulo-hoy">
       <h1 id="titulo-hoy">Hoy</h1>
       <p className="subtle">
-        {primeraMayuscula(fechaLarga.format(new Date(p.fecha + "T14:00:00Z")))} · Apertura de las
-        9:30 a. m. (Nueva York)
+        {primeraMayuscula(fechaLarga.format(fechaActual))} · Apertura de las 9:30 a. m. (Nueva York)
       </p>
-      {estadoHoy !== "al-dia" && (
-        <p className={"stale-signal " + estadoHoy} role="status">
-          {estadoHoy === "pendiente"
-            ? "La señal de hoy sale a las 9:20 a. m. (Nueva York). Mientras tanto ves la anterior."
-            : "Hoy no se generó la señal. Lo que ves abajo es la del último día disponible."}
+      {(estadoHoy !== "al-dia" || finDeSemana) && (
+        <p className={"stale-signal " + (finDeSemana ? "faltante" : estadoHoy)} role="status">
+          {textoAviso}
         </p>
       )}
+      <Card className="summary-card">
+        <CardHeader>
+          <CardTitle>En resumen</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul>
+            {resumen.map((fraseResumen) => (
+              <li key={fraseResumen}>{fraseResumen}</li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
       <Card className={"signal-card " + signalClass}>
         <svg
           className="signal-art"
@@ -451,7 +587,15 @@ export function Hoy({
           <path d={LINEA_DECORATIVA[p.direccion] ?? LINEA_DECORATIVA.neutral} />
         </svg>
         <CardHeader>
-          <span className="signal-kicker">Señal de apertura</span>
+          <span className="signal-kicker">
+            {pregunta}{" "}
+            <Ayuda titulo={datos.activo === "VOO" ? "VOO y la apertura" : "futuros y la apertura"}>
+              {datos.activo === "VOO"
+                ? "VOO es un fondo que sigue a las 500 empresas más grandes de EE. UU. (el S&P 500). "
+                : "Los futuros son contratos que se negocian casi todo el día y adelantan hacia dónde irá la bolsa. "}
+              La apertura es el primer precio del día, a las 9:30 a. m. de Nueva York.
+            </Ayuda>
+          </span>
           <CardTitle className="signal-direction">
             <span className="signal-arrow" aria-hidden="true">
               {p.direccion === "alza" ? (
@@ -466,19 +610,43 @@ export function Hoy({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="movement">
-            Movimiento esperado: entre {conSigno(p.rangoBajoPct)} y {conSigno(p.rangoAltoPct)}
-          </p>
-          <Rango bajo={p.rangoBajoPct} alto={p.rangoAltoPct} centro={p.variacionEsperadaPct} />
-          <p className="range-note">8 de cada 10 días la apertura cayó dentro de este rango.</p>
+          {p.direccion === "neutral" ? (
+            <p className="movement">
+              Sin señal clara: de noche el modelo no sabe más que una moneda. La señal buena sale a
+              las 9:20 a. m.
+            </p>
+          ) : (
+            <>
+              {cierreAnterior !== undefined && (
+                <p className="range-note">
+                  Comparado con el cierre de ayer ({monedaDos.format(cierreAnterior)}).
+                </p>
+              )}
+              <p className="movement">
+                Lo más probable: abrir entre{" "}
+                {cierreAnterior === undefined
+                  ? conSigno(p.rangoBajoPct)
+                  : monedaDos.format(cierreAnterior * (1 + p.rangoBajoPct / 100))}{" "}
+                y{" "}
+                {cierreAnterior === undefined
+                  ? conSigno(p.rangoAltoPct)
+                  : monedaDos.format(cierreAnterior * (1 + p.rangoAltoPct / 100))}
+              </p>
+              <Rango bajo={p.rangoBajoPct} alto={p.rangoAltoPct} cierreAnterior={cierreAnterior} />
+              <p className="range-note">
+                Entre {conSigno(p.rangoBajoPct)} y {conSigno(p.rangoAltoPct)}. En 8 de cada 10 días
+                la apertura quedó dentro de este rango.
+              </p>
+            </>
+          )}
           <div className="confidence">
             <Anillo
               valor={datos.aciertoHistorico}
               etiqueta={`Acierto histórico ${Math.round(datos.aciertoHistorico * 100)} %`}
             />
             <p>
-              Esta señal acertó <b>{Math.round(datos.aciertoHistorico * 100)} de cada 100</b> veces
-              en el pasado.
+              Acertó <b>{Math.round(datos.aciertoHistorico * 10)} de cada 10 días</b> en las
+              pruebas.
             </p>
           </div>
           <details className="historical explanation-details">
@@ -528,7 +696,9 @@ export function Hoy({
             )}
           </details>
           <p className="calculated">
-            Calculado a las 9:15 a. m. (Nueva York) con los futuros del S&P 500.
+            {p.generadaEn
+              ? `Calculado a las ${horaNuevaYork(p.generadaEn)} (Nueva York).`
+              : "Hora de cálculo no disponible."}
           </p>
         </CardContent>
       </Card>
@@ -583,8 +753,16 @@ export function Hoy({
       {mercados.length > 0 && (
         <>
           <div className="section-heading">
-            <h2>Mercados del mundo</h2>
+            <h2>
+              Mercados del mundo{" "}
+              <Ayuda titulo="mercados">
+                Si estos suben antes de la apertura, VOO suele abrir arriba.
+              </Ayuda>
+            </h2>
           </div>
+          <p className="subtle market-intro">
+            Si estos suben antes de la apertura, VOO suele abrir arriba.
+          </p>
           <Card className="market-card">
             <CardContent>
               {mercados.map((mercado) => (
@@ -593,7 +771,12 @@ export function Hoy({
                     <i className="region" aria-hidden="true">
                       {REGION[mercado.nombre] ?? "··"}
                     </i>
-                    {nombreMercado(mercado.nombre)}
+                    <span className="market-label">
+                      {nombreMercado(mercado.nombre)[0]}
+                      {nombreMercado(mercado.nombre)[1] && (
+                        <small>{nombreMercado(mercado.nombre)[1]}</small>
+                      )}
+                    </span>
                   </span>
                   <span className="market-value">
                     {mercado.valor} <Variacion value={mercado.variacion} />
@@ -850,6 +1033,13 @@ function etiquetaAgenda(fecha: string) {
   }`
 }
 
+function mensajeAgendaVacia(rango: "hoy" | "semana", siguiente?: EventoEconomico): string {
+  const dias = rango === "hoy" ? 3 : 7
+  if (!siguiente) return `No hay anuncios importantes en los próximos ${dias} días.`
+  const hora = formatoHoras(siguiente.fechaHora)
+  return `No hay anuncios importantes en los próximos ${dias} días. El siguiente es el ${etiquetaAgenda(siguiente.fechaHora)} a las ${hora.et} de Nueva York: ${siguiente.nombre}.`
+}
+
 export function Agenda({
   eventos,
   rango,
@@ -860,11 +1050,16 @@ export function Agenda({
   setRango: (r: "hoy" | "semana") => void
 }) {
   const importancia = (valor: number) => (valor >= 3 ? "Alta" : valor === 2 ? "Media" : "Baja")
-  const eventosPorDia = eventos.reduce<Map<string, EventoEconomico[]>>((grupos, evento) => {
-    const dia = claveDiaNuevaYork(evento.fechaHora)
-    grupos.set(dia, [...(grupos.get(dia) ?? []), evento])
-    return grupos
-  }, new Map())
+  const eventosDelPeriodo = eventos.filter((evento) => !evento.fueraDelPeriodo)
+  const siguiente = eventos.find((evento) => evento.fueraDelPeriodo)
+  const eventosPorDia = eventosDelPeriodo.reduce<Map<string, EventoEconomico[]>>(
+    (grupos, evento) => {
+      const dia = claveDiaNuevaYork(evento.fechaHora)
+      grupos.set(dia, [...(grupos.get(dia) ?? []), evento])
+      return grupos
+    },
+    new Map(),
+  )
   return (
     <section aria-labelledby="titulo-agenda">
       <h1 id="titulo-agenda">Agenda</h1>
@@ -877,8 +1072,8 @@ export function Agenda({
           <TabsTrigger value="semana">Próximos 7 días</TabsTrigger>
         </TabsList>
       </Tabs>
-      {eventos.length === 0 ? (
-        <p className="subtle vacio agenda-empty">No hay anuncios importantes en este periodo.</p>
+      {eventosDelPeriodo.length === 0 ? (
+        <p className="subtle vacio agenda-empty">{mensajeAgendaVacia(rango, siguiente)}</p>
       ) : (
         <div className="agenda-days">
           {[...eventosPorDia.values()].map((grupo) => (
@@ -1391,9 +1586,7 @@ export function Ajustes({
           Predice si el VOO o los futuros del S&P 500 abrirán arriba o abajo de su cierre anterior.
         </p>
         <p>La señal sale de cuánto se movieron los futuros durante la noche.</p>
-        <p>
-          El rango muestra los movimientos en los que cayó la apertura 8 de cada 10 días parecidos.
-        </p>
+        <p>En 8 de cada 10 días parecidos, la apertura quedó dentro del rango mostrado.</p>
         <p>Esto no es asesoría financiera.</p>
       </details>
       {datos.rol === "admin" && estado && (
