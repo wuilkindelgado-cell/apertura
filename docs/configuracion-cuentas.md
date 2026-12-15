@@ -24,7 +24,7 @@ Esta guía reúne las cuentas y los valores de configuración que necesita Apert
 La **URL** identifica la dirección del proyecto. La **publishable key** identifica a un cliente sin privilegios administrativos; las reglas de acceso de la base de datos limitan lo que puede hacer. La **secret key** tiene privilegios administrativos (se salta las reglas RLS) y solo puede usarla el pipeline, nunca la app.
 
 - [x] Proyecto `apertura` creado en `us-east-1` (2026-12-14, con la CLI: `supabase projects create`).
-- [ ] Registro público desactivado en Auth (a mano en el panel: *Authentication → Sign In / Providers →
+- [x] Registro público desactivado en Auth (verificado con `/auth/v1/settings` → `disable_signup: true`; a mano en el panel: *Authentication → Sign In / Providers →
       Allow new users to sign up*).
 - [x] URL, publishable key y secret key guardadas en `.env`.
 - [x] Migraciones y seed aplicados con `supabase db push --include-seed` (lleva el registro de migraciones aplicadas).
