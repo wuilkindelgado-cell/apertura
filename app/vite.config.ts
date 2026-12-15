@@ -17,7 +17,7 @@ export default defineConfig({
       },
       manifest: {
         name: "Oráculo Bursátil",
-        short_name: "Oráculo Bursátil",
+        short_name: "Oráculo",
         description:
           "Predice si la bolsa abre al alza o a la baja y te explica las noticias que la mueven.",
         theme_color: "#0f766e",

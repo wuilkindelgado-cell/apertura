@@ -926,7 +926,7 @@ export function Ajustes({
                 abajo en Safari.
               </li>
               <li>Elige “Agregar a inicio”.</li>
-              <li>Después abre Apertura desde el ícono.</li>
+              <li>Después abre Oráculo desde el ícono.</li>
             </ol>
           </CardContent>
         </Card>
@@ -936,7 +936,7 @@ export function Ajustes({
           <CardContent>
             <p>
               Los avisos están bloqueados. Actívalos en Ajustes del celular → Notificaciones →
-              Apertura.
+              Oráculo.
             </p>
           </CardContent>
         </Card>
@@ -991,7 +991,7 @@ export function Ajustes({
         <h2>Sobre la app</h2>
       </div>
       <details className="info-details">
-        <summary>¿Cómo funciona Apertura?</summary>
+        <summary>¿Cómo funciona Oráculo Bursátil?</summary>
         <p>
           Predice si el VOO o los futuros del S&P 500 abrirán arriba o abajo de su cierre anterior.
         </p>
