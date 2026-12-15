@@ -284,3 +284,11 @@ fecha: 2026-12-14
 - **Decisión:** publicar para VOO un rango de precios y un límite orientativo de compra a partir de un HAR de la volatilidad realizada y el cierre del VIX. Los eventos FOMC, empleo y PCE de importancia 3 ajustan la volatilidad por ×1,30, ×1,15 y ×1,10 respectivamente; se conserva el evento y multiplicador en la base para auditoría.
 - **Alternativas descartadas:** LightGBM para este rango (menor R² en el laboratorio); no usar multiplicadores (subestimaría sistemáticamente días de anuncios importantes).
 - **Consecuencias:** el rango es una estimación de movimiento, no una recomendación ni una predicción de dirección. La última fila de features solo usa datos cerrados antes de la fecha objetivo; si falla, no bloquea la señal principal.
+
+## ADR-029: Alertas de precio por dispositivo y revisión cada diez minutos
+
+- **Fecha:** 2026-12-22 · **Estado:** aceptada
+- **Contexto:** la app no tiene cuentas ni un servidor propio. Cada suscripción Web Push ya identifica de forma secreta a un navegador mediante su endpoint, y el rango diario publica un límite orientativo de compra.
+- **Decisión:** guardar hasta diez alertas de VOO por `dispositivo_push`: precio bajo, alto, llegada al límite de compra y movimiento porcentual. La app solo usa RPC `security definer` con el endpoint actual; la tabla queda sin acceso directo para `anon` ni `authenticated`. `pg_cron` lanza `alertas.yml` cada 10 minutos entre 13:00 y 20:59 UTC de lunes a viernes; el pipeline decide con el calendario NYSE y el horario ET si la sesión está abierta. Bajo y alto se desactivan tras el primer aviso; compra y movimiento se limitan a uno por día ET.
+- **Por qué:** conserva el modelo sin cuentas, evita exponer endpoints push y cuesta $0. El intervalo acota tanto el uso de Actions como el retraso del aviso sin necesitar un servidor persistente.
+- **Alternativas descartadas:** sondeo desde el celular (no funciona si la app está cerrada); una Edge Function con cron (añade infraestructura); alertas repetidas cada diez minutos (ruidosas).
