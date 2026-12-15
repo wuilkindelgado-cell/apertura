@@ -37,6 +37,11 @@ class DatosHistoricos:
     dividendos: dict[str, pd.DataFrame] = field(default_factory=dict)
 
 
+# ADR-027: el premarket usa el precio de ES de las 09:00 ET (93,5 % de acierto frente a 87 % a las 08:00).
+HORA_ES_PREMARKET = 9
+HORA_CORTE_PREMARKET = time(9, 15)
+
+
 def _fecha(valor: object) -> pd.Timestamp:
     return pd.Timestamp(valor).normalize()
 
@@ -246,8 +251,10 @@ def _caracteristicas_premarket(datos: DatosHistoricos) -> list[pd.DataFrame]:
         es["precio"] = pd.to_numeric(es["precio"], errors="coerce")
         es["fecha"] = es["capturado_en"].dt.normalize()
         es["hora"] = es["capturado_en"].dt.hour
-        ocho = es.loc[es["hora"] == 8, ["fecha", "precio", "capturado_en"]].rename(columns={"precio": "p8"})
-        # Precio de las 16:00 ET del día de mercado anterior: última barra de las 16:00 previa a la de 08:00
+        ocho = es.loc[es["hora"] == HORA_ES_PREMARKET, ["fecha", "precio", "capturado_en"]].rename(
+            columns={"precio": "p8"}
+        )
+        # Precio de las 16:00 ET del día de mercado anterior: última barra de las 16:00 previa a la de 09:00
         # (con merge_asof, los lunes toman la del viernes).
         cierre = es.loc[es["hora"] == 16, ["capturado_en", "precio"]].rename(
             columns={"capturado_en": "instante_16", "precio": "p16_anterior"}
@@ -260,7 +267,7 @@ def _caracteristicas_premarket(datos: DatosHistoricos) -> list[pd.DataFrame]:
             direction="backward",
             allow_exact_matches=False,
         )
-        # Se guarda el Open de cada barra: el precio de las 08:00 se conoce a las 08:00 (+1 min de margen).
+        # Se guarda el Open de cada barra: el precio de las 09:00 se conoce a las 09:00 (+1 min de margen).
         salida.append(
             _caracteristica(
                 "es_overnight",
@@ -349,7 +356,7 @@ def construir_dataset(
             for objetivo, fecha in zip(base["fecha"], anterior, strict=True)
         ]
     elif momento == "premarket":
-        cortes = [_instante(fecha, time(8, 45)) for fecha in base["fecha"]]
+        cortes = [_instante(fecha, HORA_CORTE_PREMARKET) for fecha in base["fecha"]]
     else:
         raise ValueError(f"Momento no admitido: {momento}")
     base["corte"] = cortes

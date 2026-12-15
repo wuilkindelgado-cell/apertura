@@ -262,3 +262,17 @@ fecha: 2026-12-14
   usar la regla de reversión de las 15:30 (59 %, pero es 1 de 30 combinaciones probadas: probable azar).
 - **Consecuencias:** la app sigue prediciendo solo la apertura. Si se reintenta, el criterio es el mismo: límite
   inferior del IC 95 % por encima de la mejor base.
+
+## ADR-027: La señal premarket usa el precio de ES de las 09:00 ET y sale a las 09:15
+
+- **Fecha:** 2026-12-15 · **Estado:** aceptada
+- **Contexto:** el laboratorio (E3, `docs/laboratorio-reporte.md`) midió con 583 días cuánto acierta "la apertura de
+  SPY va en la dirección de los futuros ES" según la hora: 04:00 77,9 %, 06:00 80,6 %, 07:00 83,2 %, 08:00 87,1 %,
+  **09:00 93,5 % (IC 91,2–95,2 %)**. La señal usaba el precio de las 08:00.
+- **Decisión:** `es_overnight` usa el Open de la barra horaria de las 09:00 ET (conocido a las 09:00; constante
+  `HORA_ES_PREMARKET`), el corte del premarket pasa a las 09:15 y el reloj lanza `manana.yml` a las 09:15 ET
+  (migración `20261220000000_premarket_9am.sql`). El aviso llega ~9:20, unos 10 minutos antes de la apertura.
+- **Alternativas descartadas:** quedarse en 08:00 (6 puntos menos de acierto); 09:25 con datos de 1 minuto (Yahoo los
+  da con retraso y solo 7 días de historia: no se puede validar).
+- **Consecuencias:** menos tiempo entre el aviso y la apertura. La app considera la señal "pendiente" hasta las 9:30.
+  El acierto mostrado se actualiza con el reentrenamiento semanal (selección con la nueva hora).

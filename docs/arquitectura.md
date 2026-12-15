@@ -71,7 +71,7 @@ flowchart LR
 | Hora ET | Tarea | Qué hace |
 |---|---|---|
 | 16:30 | `nocturna` | Ingesta del día → predicción nocturna → cartera simulada decide si "compra al cierre" → push 16:45 (opcional). |
-| 08:45 | `premarket` | Asia, Europa, futuros nocturnos, datos de las 8:30 → predicción premarket → **push 8:50**. |
+| 09:15 | `premarket` | Asia, Europa, futuros ES hasta las 9:00 (incluye datos de las 8:30) → predicción premarket → **push ~9:20** (ADR-027). |
 | 09:35 | `resultado` | Apertura real del VOO → acierto, cierre de operaciones simuladas → **push 9:40** del resultado. |
 | Dom 12:00 | `entrenamiento` | Reentrena, hace backtest *walk-forward*, promueve el modelo solo si es mejor. |
 

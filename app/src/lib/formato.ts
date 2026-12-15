@@ -16,8 +16,8 @@ export function primeraMayuscula(texto: string) {
 /**
  * Dice si la señal mostrada es de hoy (hora de Nueva York).
  * - "al-dia": la señal es de hoy, o hoy no es día hábil.
- * - "pendiente": es día hábil, antes de las 9:00 ET, y la de hoy aún no sale (normal).
- * - "faltante": es día hábil, ya pasaron las 9:00 ET y no hay señal de hoy (algo falló).
+ * - "pendiente": es día hábil, antes de las 9:30 ET, y la de hoy aún no sale (normal).
+ * - "faltante": es día hábil, ya pasaron las 9:30 ET y no hay señal de hoy (algo falló).
  * No conoce los feriados: un feriado se verá como "faltante".
  */
 export function estadoSenal(fechaSenal: string, ahora: Date): "al-dia" | "pendiente" | "faltante" {
@@ -29,6 +29,7 @@ export function estadoSenal(fechaSenal: string, ahora: Date): "al-dia" | "pendie
       day: "2-digit",
       weekday: "short",
       hour: "2-digit",
+      minute: "2-digit",
       hour12: false,
     })
       .formatToParts(ahora)
@@ -36,5 +37,6 @@ export function estadoSenal(fechaSenal: string, ahora: Date): "al-dia" | "pendie
   )
   const hoy = `${partes.year}-${partes.month}-${partes.day}`
   if (fechaSenal >= hoy || partes.weekday === "Sat" || partes.weekday === "Sun") return "al-dia"
-  return Number(partes.hour) % 24 < 9 ? "pendiente" : "faltante"
+  const minutos = (Number(partes.hour) % 24) * 60 + Number(partes.minute)
+  return minutos < 9 * 60 + 30 ? "pendiente" : "faltante"
 }

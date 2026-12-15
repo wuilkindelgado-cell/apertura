@@ -112,7 +112,7 @@ def test_fecha_objetivo_agrega_fila_sin_objetivo_y_no_altera_el_historico() -> N
     assert fila.fecha == fecha
     assert pd.isna(fila.y_voo)
     assert pd.isna(fila.gap_pct_voo)
-    assert fila.corte.hour == 8 and fila.corte.minute == 45
+    assert fila.corte.hour == 9 and fila.corte.minute == 15
 
 
 def test_anti_futuro_y_sabotaje() -> None:

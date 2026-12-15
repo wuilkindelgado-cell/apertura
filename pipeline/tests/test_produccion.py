@@ -204,10 +204,14 @@ def _datos_minimos(es_capturas: list[str], fechas_voo: list[str]) -> DatosHistor
 def test_premarket_falla_si_falta_la_barra_de_es_de_hoy() -> None:
     # Solo hay barras del lunes 14: el martes 15 no debe reutilizar la variación del lunes.
     datos = _datos_minimos(["2026-12-14T13:00:00Z", "2026-12-14T21:00:00Z"], ["2026-12-14"])
-    with pytest.raises(RuntimeError, match="08:00 ET"):
+    with pytest.raises(RuntimeError, match="09:00 ET"):
         verificar_datos_frescos(datos, "premarket", date(2026, 12, 15))
-    # 13:00 UTC del 15 = 08:00 ET: ahora sí está.
-    con_hoy = _datos_minimos(["2026-12-15T13:00:00Z"], ["2026-12-14"])
+    # 13:00 UTC del 15 = 08:00 ET: no basta, el premarket usa la barra de las 09:00 (ADR-027).
+    solo_ocho = _datos_minimos(["2026-12-15T13:00:00Z"], ["2026-12-14"])
+    with pytest.raises(RuntimeError, match="09:00 ET"):
+        verificar_datos_frescos(solo_ocho, "premarket", date(2026, 12, 15))
+    # 14:00 UTC del 15 = 09:00 ET: ahora sí está.
+    con_hoy = _datos_minimos(["2026-12-15T14:00:00Z"], ["2026-12-14"])
     verificar_datos_frescos(con_hoy, "premarket", date(2026, 12, 15))
 
 
