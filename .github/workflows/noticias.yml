@@ -1,9 +1,7 @@
 name: Noticias frecuentes
 
 on:
-  schedule:
-    - cron: "7,37 10-23 * * 1-5"
-    - cron: "7,37 0-1 * * 2-6"
+  # Lo lanza el reloj de Supabase (pg_cron, ADR-025): los crons de GitHub no se disparaban.
   workflow_dispatch:
 
 concurrency:

@@ -232,3 +232,19 @@ fecha: 2026-12-14
 - **Qué NO cambia:** el repositorio, el proyecto de Supabase, el dominio de Vercel y el `appId` de
   Android (cambiarlo instalaría una app distinta y perdería la anterior). El código interno sigue
   diciendo "apertura" donde se refiere a la apertura del mercado.
+
+## ADR-025: El reloj de las tareas automáticas es Supabase (pg_cron), no GitHub
+
+- **Fecha:** 2026-12-15 · **Estado:** aceptada
+- **Contexto:** desde que se creó el repositorio, GitHub Actions no disparó **ningún** `schedule` (ni moviendo los
+  crons a minutos poco usados). El 15 de diciembre no hubo señal de la mañana. GitHub no garantiza los crons.
+- **Decisión:** `pg_cron` en Supabase lanza cada workflow a su hora llamando a la API de GitHub
+  (`workflow_dispatch`) con `pg_net` (migración `20261219000000_reloj_supabase.sql`, función
+  `reloj.lanzar_workflow`). El token de GitHub es *fine-grained*, solo con permiso **Actions: Read and write** sobre
+  este repositorio, y se guarda en **Supabase Vault** como `github_reloj_token` (nunca en el repo). Los workflows
+  quedan solo con `workflow_dispatch`, para que no corran dos veces si GitHub algún día dispara sus crons.
+- **Alternativas descartadas:** seguir con crons de GitHub (no corren); cron-job.org (otra cuenta y otro servicio
+  que vigilar); un temporizador en la PC del usuario (depende de que esté prendida).
+- **Consecuencias:** costo $0 (pg_cron y pg_net vienen en el plan gratuito). El token vence: hay que renovarlo
+  antes de su fecha y actualizar Vault (ver `docs/operacion.md`). Historial del reloj: `cron.job_run_details`;
+  respuestas de GitHub: `net._http_response` (204 = lanzado).
