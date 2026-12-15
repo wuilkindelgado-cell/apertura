@@ -198,3 +198,16 @@ fecha: 2026-12-14
 - **Por qué:** el usuario veía secciones duplicadas y textos que una persona cualquiera no entiende. Apple recomienda
   como máximo 5 pestañas.
 - **Bocetos:** [[wireframes]], versión 2.
+
+## ADR-022: Noticias cada 30 min con análisis de Gemini y avisos Web Push
+
+- **Estado:** aceptada (2026-12-18).
+- **Decisión:** GitHub Actions ejecuta la ingesta de RSS cada 30 minutos durante la jornada ampliada de EE. UU. Analiza
+  los titulares con Gemini cuando hay cuota disponible y usa reglas locales si falta la clave o la API falla. Solo las
+  noticias de importancia 3 generan aviso Web Push, con un máximo de tres por corrida.
+- **Dispositivos:** la app sin inicio de sesión registra su suscripción mediante funciones RPC `security definer`;
+  la tabla no es legible ni escribible directamente por `anon` o `authenticated`.
+- **Por qué:** los minutos gratuitos de Actions bastan para unas 600 corridas mensuales y evitan mantener Edge Functions.
+  El respaldo por reglas conserva el coste en $0 y evita perder alertas por una cuota o un error temporal de Gemini.
+- **Límite:** las noticias se muestran y avisan, pero **no** alimentan el modelo de predicción hasta validarlas con un
+  backtest que no tenga *look-ahead*.

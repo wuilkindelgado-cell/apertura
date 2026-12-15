@@ -16,6 +16,7 @@ fecha: 2026-12-14
 | `manana.yml` | 08:45 ET, días de mercado | Descarga futuros ES por hora, mercados de Asia y Europa de hoy y noticias → guarda la **predicción premarket** de hoy (VOO y ES). |
 | `noche.yml` | 16:35 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
 | `reentrenamiento.yml` | Domingo, 07:00 ET en invierno / 08:00 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
+| `noticias.yml` | Cada 30 min, aprox. 06:00–21:00 ET de lunes a viernes | Descarga RSS, analiza titulares pendientes con Gemini (o reglas gratuitas) y avisa las noticias de importancia 3. |
 
 En hora de Lima (UTC−5 todo el año): la mañana corre a las 08:45 en invierno de EE. UU. y a las 07:45 en verano.
 
@@ -46,7 +47,15 @@ uv run python -m apertura.produccion noche --forzar       # resultado de hoy + n
 uv run python -m apertura.produccion predecir --momento premarket --fecha 2026-12-15
 uv run python -m apertura.produccion resultado --fecha 2026-12-14
 uv run python -m apertura.produccion simular --fecha 2026-12-14
+uv run python -m apertura.noticias_job                   # ingesta, análisis y avisos de noticias
 ```
+
+## Job de noticias
+
+`noticias.yml` usa dos franjas cron UTC para cubrir aproximadamente 06:00–21:00 ET, de lunes a viernes. Cada corrida
+guarda noticias RSS nuevas, analiza las pendientes de las últimas 48 horas en lotes de hasta 20 y envía como máximo
+tres alertas de importancia 3 publicadas en las tres horas previas. Se puede forzar desde **Actions → Noticias frecuentes
+→ Run workflow** o localmente con `uv run python -m apertura.noticias_job`.
 
 ## Si algo falla
 

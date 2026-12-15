@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import psycopg
 
+from apertura.avisos import avisar_senal
 from apertura.calendario_bursatil import (
     dia_de_mercado_anterior,
     es_dia_de_mercado,
@@ -420,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
         with conectar() as conn:
             if argumentos.comando == "manana":
                 predecir_todas(conn, "premarket", hoy, forzar=argumentos.forzar)
+                try:
+                    avisar_senal(conn)
+                except Exception as error:
+                    REGISTRO.warning("No se pudo enviar el aviso premarket: %s", error)
             elif argumentos.comando == "noche":
                 if es_dia_de_mercado(hoy):
                     recalcular_resultados(conn, hoy)

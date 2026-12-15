@@ -47,4 +47,6 @@ tags: [referencia]
 | **SPX** | El índice S&P 500 en sí. No se puede comprar; su valor de apertura es poco fiable. |
 | **Staging** | Entorno de prueba, igual al real, donde se prueba antes de dar por buena una versión. |
 | **Trigger** | Función que la base de datos ejecuta sola cuando ocurre algo (p. ej. crear el perfil al registrarse un usuario). |
-| **VAPID / Web Push** | Estándar para enviar notificaciones a una web instalada; VAPID son las claves que identifican al servidor que envía. |
+| **Web Push** | Protocolo con el que una PWA recibe avisos incluso cuando no está abierta; cada navegador entrega una suscripción con claves propias. |
+| **VAPID** | Par de claves que identifica a Apertura ante el servicio Web Push del navegador. La clave privada queda solo en el pipeline. |
+| **security definer** | Función de PostgreSQL que corre con los permisos de su dueño. Permite registrar o borrar una suscripción sin exponer la tabla de dispositivos. |

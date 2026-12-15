@@ -276,3 +276,73 @@ begin
   raise notice 'TODAS LAS PRUEBAS OK';
 end;
 $$;
+
+do $$
+declare
+  v_total integer;
+  v_clave text;
+  v_fallo boolean;
+begin
+  execute 'set local role anon';
+
+  v_fallo := false;
+  begin
+    perform count(*) from public.dispositivo_push;
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: anon pudo leer dispositivo_push';
+  end if;
+
+  v_fallo := false;
+  begin
+    insert into public.dispositivo_push (endpoint, p256dh, auth)
+    values ('https://push.prueba/directo', 'clave', 'auth');
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: anon pudo insertar dispositivo_push directamente';
+  end if;
+
+  perform public.registrar_dispositivo(
+    'https://push.prueba/uno', 'clave-inicial', 'auth-inicial', '{"noticias": true}'::jsonb
+  );
+  execute 'reset role';
+  select count(*) into v_total from public.dispositivo_push where endpoint = 'https://push.prueba/uno';
+  if v_total <> 1 then
+    raise exception 'Fallo: registrar_dispositivo no creó una fila';
+  end if;
+
+  execute 'set local role anon';
+  perform public.registrar_dispositivo(
+    'https://push.prueba/uno', 'clave-nueva', 'auth-nueva', '{"senal": false}'::jsonb
+  );
+  execute 'reset role';
+  select count(*), max(p256dh) into v_total, v_clave
+  from public.dispositivo_push
+  where endpoint = 'https://push.prueba/uno';
+  if v_total <> 1 or v_clave <> 'clave-nueva' then
+    raise exception 'Fallo: registrar_dispositivo no actualizó sin duplicar';
+  end if;
+
+  execute 'set local role anon';
+  v_fallo := false;
+  begin
+    perform public.registrar_dispositivo('http://x', 'clave', 'auth', '{}'::jsonb);
+  exception when others then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: registrar_dispositivo aceptó un endpoint http';
+  end if;
+  perform public.borrar_dispositivo('https://push.prueba/uno');
+  execute 'reset role';
+  select count(*) into v_total from public.dispositivo_push where endpoint = 'https://push.prueba/uno';
+  if v_total <> 0 then
+    raise exception 'Fallo: borrar_dispositivo no eliminó la fila';
+  end if;
+  raise notice 'OK: dispositivo_push solo se usa mediante RPC';
+end;
+$$;
