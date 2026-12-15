@@ -59,6 +59,68 @@ def test_usa_reglas_si_gemini_responde_error(monkeypatch) -> None:
     assert resultado[0]["importancia"] == 3
 
 
+def test_usa_modelo_respaldo_si_el_principal_responde_503(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "prueba")
+    monkeypatch.setenv("GEMINI_MODELO", "principal")
+    monkeypatch.setenv("GEMINI_MODELO_RESPALDO", "respaldo")
+    modelos_consultados: list[str] = []
+
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        modelos_consultados.append(solicitud.url.path)
+        if "principal:generateContent" in solicitud.url.path:
+            return httpx.Response(503)
+        assert "respaldo:generateContent" in solicitud.url.path
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": '[{"id": 1, "resumen_es": "La Fed apunta a recortes", '
+                                    '"impacto": "sube", "importancia": 3, "analisis": "Impacto positivo."}]'
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    resultado = _analizar_lote(cliente, [NOTICIAS[0]])
+
+    assert resultado[0]["analizada_por"] == "gemini"
+    assert modelos_consultados == [
+        "/v1beta/models/principal:generateContent",
+        "/v1beta/models/respaldo:generateContent",
+    ]
+
+
+def test_403_no_prueba_el_respaldo_y_aplica_reglas(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "prueba")
+    monkeypatch.setenv("GEMINI_MODELO", "principal")
+    monkeypatch.setenv("GEMINI_MODELO_RESPALDO", "respaldo")
+    modelos_consultados: list[str] = []
+
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        if solicitud.url.host == "generativelanguage.googleapis.com":
+            modelos_consultados.append(solicitud.url.path)
+            return httpx.Response(403)
+        assert solicitud.url.host == "translate.googleapis.com"
+        return httpx.Response(
+            200, json=[[["La Fed apunta a recortes", "Fed signals a rate cut", None, None]]]
+        )
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    resultado = _analizar_lote(cliente, [NOTICIAS[0]])
+
+    assert modelos_consultados == ["/v1beta/models/principal:generateContent"]
+    assert resultado[0]["analizada_por"] == "reglas"
+    assert resultado[0]["resumen_es"] == "La Fed apunta a recortes"
+
+
 def test_reglas_clasifican_titulares_reales_en_ingles() -> None:
     casos = [
         ("Powell says the Fed will watch inflation before its next meeting", "fed", 3, "neutral"),
