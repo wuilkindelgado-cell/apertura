@@ -173,6 +173,34 @@ La selección exige que el modelo supere a la mejor línea base en los mismos d�
 | voo:premarket | baseline_futuros | modelo 85.4 %; base 85.4 %; IC inferior 82.0 %. |
 | es_proxy:premarket | baseline_futuros | modelo 85.6 %; base 85.6 %; IC inferior 82.2 %. |
 
+## Intradía: ¿cierra arriba del precio actual?
+
+El backtest intradía formula, en cada corte entre 10:30 y 15:30 ET, si VOO cerrará la sesión de las 16:00 ET por encima del precio conocido en ese momento. El objetivo es binario (`sube_al_cierre`) y conserva también el retorno porcentual hasta el cierre para auditoría.
+
+Las variables incluyen retornos desde apertura y desde el cierre previo, el hueco de apertura, retornos de una y dos horas, rango y posición dentro del rango observado, volumen acumulado relativo a los 20 días previos, nivel y variación diaria del VIX, retorno horario de ES, retorno de ayer, minutos hasta el cierre y día de la semana.
+
+La regla anti *look-ahead* es estricta: las barras de VOO usadas como variables tienen inicio anterior al corte; para ES y VIX solo se permiten barras cuyo inicio sea como máximo el corte menos una hora. La barra VOO de 15:30 solo proporciona el cierre/objetivo; no se usa como variable. Se eliminan sesiones VOO incompletas, sin la barra de 15:30 o con menos de siete barras.
+
+La evaluación es walk-forward expansiva por meses: para un mes de prueba, el entrenamiento contiene exclusivamente días anteriores a su primer día y comienza después de 250 días históricos. Se comparan una regresión logística con imputación y escalado, y un LightGBM pequeño calibrado temporalmente. Las líneas base son siempre predecir subida, momentum (retorno desde apertura positivo) y reversión (lo contrario). Un modelo solo “SUPERA” una base cuando el límite inferior de Wilson al 95 % supera el acierto puntual de la mejor base.
+
+### Resultado (2026-12-15)
+
+Datos: barras de 1 h de Yahoo Finance de 2024-01-19 a 2026-12-15 (≈ 3 años; Yahoo no da más historia horaria). 463 días de prueba × 6 cortes = 2778 predicciones.
+
+| Modelo | Acierto total (IC 95 %) | AUC |
+|---|---|---:|
+| Logística | 51,8 % (49,9–53,7 %) | 0,516 |
+| LightGBM | 51,7 % (49,9–53,6 %) | 0,513 |
+| Siempre sube | 51,2 % | — |
+| Momentum | 48,2 % | — |
+| Reversión | 51,8 % | — |
+
+**Conclusión: NO SUPERA.** Un AUC de 0,51 equivale a tirar una moneda: con estas variables el precio de media sesión no anticipa el cierre. No se lleva a producción.
+
+Única señal llamativa: a las 15:30 la *reversión* acierta 59,2 % (54,6–63,6 %). Es una celda entre 30 (6 cortes × 5 modelos), así que puede ser azar por comparaciones múltiples; queda anotada para revisar con más datos, no como regla.
+
+Reproducir: `uv run python -m apertura.modelo.intradia backtest --datos <carpeta con voo_1h.csv, es_1h.csv, vix_1h.csv, voo_1d.csv> --salida reporte.md`.
+
 ## Limitaciones
 
 - ES usa SPY como proxy histórico (ADR-011), no precios ES exactos de 09:30/16:00.
