@@ -173,7 +173,7 @@ function App() {
             setPagina("hoy")
           }}
         >
-          <img src="/apple-touch-icon.png" alt="" /> Apertura
+          <img src="/apple-touch-icon.png" alt="" /> Oráculo
         </a>
         {muestraSelector && (
           <div className="asset-selector" role="group" aria-label="Activo">

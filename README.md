@@ -1,4 +1,4 @@
-# Apertura — Modelo predictivo del VOO
+# Oráculo Bursátil (antes "Apertura") — Modelo predictivo del VOO
 
 Predice cada día de mercado si el ETF **VOO** y los **futuros ES** del S&P 500 abrirán **al alza o a la baja**, y en qué rango, a partir de noticias
 financieras y políticas de EE. UU., mercados globales, bonos y subastas del Tesoro. Da una probabilidad,

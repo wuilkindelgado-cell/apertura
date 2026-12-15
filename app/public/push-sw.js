@@ -6,7 +6,7 @@ self.addEventListener("push", (event) => {
     aviso = { body: event.data ? event.data.text() : "" }
   }
   event.waitUntil(
-    self.registration.showNotification(aviso.title || "Apertura", {
+    self.registration.showNotification(aviso.title || "Oráculo Bursátil", {
       body: aviso.body || "",
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",

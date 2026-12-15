@@ -16,9 +16,10 @@ export default defineConfig({
         importScripts: ["push-sw.js"],
       },
       manifest: {
-        name: "Apertura",
-        short_name: "Apertura",
-        description: "Señales transparentes para la apertura de VOO y futuros ES.",
+        name: "Oráculo Bursátil",
+        short_name: "Oráculo Bursátil",
+        description:
+          "Predice si la bolsa abre al alza o a la baja y te explica las noticias que la mueven.",
         theme_color: "#0f766e",
         background_color: "#f7faf9",
         display: "standalone",

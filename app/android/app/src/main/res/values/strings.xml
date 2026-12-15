@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Apertura</string>
-    <string name="title_activity_main">Apertura</string>
+    <string name="app_name">Oráculo</string>
+    <string name="title_activity_main">Oráculo</string>
     <string name="package_name">com.apertura.app</string>
     <string name="custom_url_scheme">com.apertura.app</string>
 </resources>
