@@ -271,6 +271,20 @@ def elegir_precio_puntual(df_1m: pd.DataFrame, momento: datetime) -> float | Non
     return round(precio, 4) if precio > 0 else None
 
 
+def ultimo_cierre_valido(df_1m: pd.DataFrame, codigo: str = "VOO") -> float | None:
+    """Devuelve el último Close positivo de una descarga de minutos de Yahoo."""
+    if df_1m.empty:
+        return None
+    datos = _columnas_de_ticker(df_1m, codigo)
+    if "Close" not in datos:
+        raise ValueError("La respuesta minuto a minuto no tiene columna Close")
+    cierres = pd.to_numeric(datos["Close"], errors="coerce").dropna()
+    cierres = cierres[cierres > 0]
+    if cierres.empty:
+        return None
+    return round(float(cierres.iloc[-1]), 4)
+
+
 def capturar_puntual(codigo: str, fecha: date, hora_et: str) -> float | None:
     """Obtiene el Open de un futuro a la hora ET solicitada."""
     objetivo_hora = hora.fromisoformat(hora_et)

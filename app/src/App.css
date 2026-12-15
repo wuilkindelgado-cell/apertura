@@ -666,6 +666,47 @@ h2 {
   gap: 8px;
 }
 
+.alertas-precio-card [data-slot="card-content"] {
+  display: grid;
+  gap: 10px;
+}
+
+.alertas-lista {
+  display: grid;
+}
+
+.alerta-formulario {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 0.55fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.alerta-formulario select,
+.alerta-formulario input {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid var(--separador);
+  border-radius: 7px;
+  background: var(--fondo-tarjeta);
+  color: var(--texto);
+  padding: 0 8px;
+}
+
+.alerta-mensaje {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 360px) {
+  .alerta-formulario {
+    grid-template-columns: 1fr auto;
+  }
+
+  .alerta-formulario select {
+    grid-column: 1 / -1;
+  }
+}
+
 .important-news-card p,
 .avisos-card p {
   margin: 0;

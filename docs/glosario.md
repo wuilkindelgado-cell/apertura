@@ -53,3 +53,4 @@ tags: [referencia]
 | **Web Push** | Protocolo con el que una PWA recibe avisos incluso cuando no está abierta; cada navegador entrega una suscripción con claves propias. |
 | **VAPID** | Par de claves que identifica a Apertura ante el servicio Web Push del navegador. La clave privada queda solo en el pipeline. |
 | **security definer** | Función de PostgreSQL que corre con los permisos de su dueño. Permite registrar o borrar una suscripción sin exponer la tabla de dispositivos. |
+| **Alerta de precio** | Aviso personal para un dispositivo cuando VOO baja, sube, alcanza el límite orientativo de compra o se mueve un porcentaje elegido. Se revisa cada diez minutos mientras la bolsa está abierta. |

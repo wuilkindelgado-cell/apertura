@@ -17,6 +17,7 @@ fecha: 2026-12-14
 | `noche.yml` | 16:33 ET, días de mercado | Descarga los cierres del día, dividendos, bonos, subastas y calendario → calcula el **resultado** de hoy (¿acertó?) → cierra y registra el **paper trading** de hoy → guarda la **predicción nocturna** del siguiente día de mercado. |
 | `reentrenamiento.yml` | Domingo, 07:17 ET en invierno / 08:17 ET en verano | Vuelve a correr el backtest y la selección; guarda el acierto actualizado y abre un issue si un modelo supera la línea base con IC 95 %. |
 | `noticias.yml` | Cada 30 min (minutos :07 y :37), aprox. 06:00–21:00 ET de lunes a viernes | Descarga RSS, analiza titulares pendientes con Gemini (o reglas gratuitas) y avisa las noticias de importancia 3. |
+| `alertas.yml` | Cada 10 min, 09:30–15:59 ET en días de mercado | Consulta el último precio de VOO y revisa las alertas personales de precio. |
 
 En hora de Lima (UTC−5 todo el año): la mañana corre a las 09:15 en invierno de EE. UU. y a las 08:15 en verano.
 
@@ -72,6 +73,21 @@ Para el análisis con Gemini, configura el secreto `GEMINI_API_KEY` y, opcionalm
 no se definen, se usan `gemini-flash-latest` y `gemini-flash-lite-latest`, respectivamente. Ante un 429, un error 5xx o
 un timeout, el job prueba una vez el modelo de respaldo; si ambos fallan, espera 10 s y reintenta el principal, y solo
 entonces continúa con las reglas gratuitas.
+
+## Alertas de precio
+
+El reloj de Supabase programa `alertas.yml` con `*/10 13-21 * * 1-5` UTC (ADR-029). El trabajo vuelve a comprobar el
+calendario NYSE y solo actúa entre las 09:30 (inclusive) y las 16:00 (exclusiva) de Nueva York, para cubrir el cambio de
+horario de verano. Lee el último `Close` de un minuto de VOO. Las alertas de precio bajo/alto se desactivan tras enviarse;
+las de compra y movimiento pueden avisar como máximo una vez por día de Nueva York. Se requiere `DATABASE_URL` y las mismas
+claves `VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` de los demás avisos.
+
+En local, desde `pipeline/`:
+
+```bash
+uv run python -m apertura.alertas revisar
+uv run python -m apertura.alertas revisar --ahora 2026-12-15T15:00:00Z --forzar
+```
 
 **Configurado (15-dic-2026):** `GEMINI_MODELO=gemini-3.1-flash-lite` y `GEMINI_MODELO_RESPALDO=gemini-3.5-flash-lite`.
 Se eligieron con una prueba real (5 titulares, 3 rondas, 11 modelos): 3.1-flash-lite respondió 3/3 (~8 s),

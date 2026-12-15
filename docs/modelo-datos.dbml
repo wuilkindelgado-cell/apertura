@@ -24,6 +24,27 @@ Table suscripcion_push {
   creado_en timestamptz [default: `now()`]
 }
 
+Table dispositivo_push {
+  id bigint [pk, increment]
+  endpoint text [not null, unique, note: 'secreto de la suscripción Web Push']
+  p256dh text [not null]
+  auth text [not null]
+  avisos jsonb
+  creado_en timestamptz [default: `now()`]
+  actualizado_en timestamptz [default: `now()`]
+}
+
+Table alerta_precio {
+  id bigint [pk, increment]
+  dispositivo_id bigint [ref: > dispositivo_push.id, not null]
+  tipo text [not null, note: 'bajo | alto | compra | movimiento']
+  umbral numeric [note: 'USD para bajo/alto, % para movimiento; null para compra']
+  activa bool [not null, default: true]
+  creada_en timestamptz [default: `now()`]
+  ultima_vez timestamptz [note: 'último envío; compra y movimiento se limitan a uno por día ET']
+  indexes { (dispositivo_id, tipo, umbral) [unique] }
+}
+
 Table fuente {
   id int [pk, increment]
   nombre text [not null]

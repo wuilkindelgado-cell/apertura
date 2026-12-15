@@ -15,6 +15,7 @@ fecha: 2026-12-14
 ```mermaid
 erDiagram
     PERFIL ||--o{ SUSCRIPCION_PUSH : "registra"
+    DISPOSITIVO_PUSH ||--o{ ALERTA_PRECIO : "posee"
     PERFIL ||--o{ CARTERA_SIMULADA : "tiene"
     FUENTE ||--o{ NOTICIA : "publica"
     SERIE ||--o{ PRECIO_DIARIO : "tiene"
@@ -49,6 +50,21 @@ erDiagram
         text endpoint_o_token
         jsonb claves "p256dh, auth (solo web)"
         timestamptz creado_en
+    }
+    DISPOSITIVO_PUSH {
+        bigint id PK
+        text endpoint UK "secreto del navegador"
+        text p256dh
+        text auth
+        jsonb avisos
+    }
+    ALERTA_PRECIO {
+        bigint id PK
+        bigint dispositivo_id FK
+        text tipo "bajo | alto | compra | movimiento"
+        numeric umbral "USD o %, null para compra"
+        bool activa
+        timestamptz ultima_vez
     }
     FUENTE {
         int id PK
@@ -221,6 +237,9 @@ erDiagram
 - **`PREDICCION` única por `(serie_id, fecha_objetivo, momento, modelo_id)`:** evita duplicados si un job se reintenta.
 - **`PREDICCION_RANGO`:** rango intradía de VOO calculado con HAR+VIX; hay una fila por fecha y momento. Guarda el
   precio de referencia, el límite de compra y el ajuste por eventos de importancia alta para que el dato mostrado sea auditable.
+- **`ALERTA_PRECIO`:** pertenece al dispositivo Web Push, no a un perfil. El endpoint no se expone mediante RLS: la app
+  la administra solo con RPC `security definer`. Bajo y alto son de un solo uso; compra y movimiento guardan `ultima_vez`
+  para no repetir un aviso dentro del día de Nueva York. Hay un máximo de diez alertas por dispositivo.
 - **`PREDICCION` ↔ `RESULTADO` por `(serie_id, fecha)`:** el resultado se conoce después, por eso no hay FK obligatoria;
   se cruzan en una vista `v_acierto`.
 - **`PRECIO_PUNTUAL`:** capturas a hora exacta (ES a las 9:30 y 16:00 ET), porque `PRECIO_DIARIO` del ES usa la sesión de 18:00 a 17:00.

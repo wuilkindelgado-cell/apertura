@@ -26,6 +26,56 @@ $$;
 
 do $$
 declare
+  v_uno bigint;
+  v_dos bigint;
+  v_total integer;
+  v_fallo boolean;
+begin
+  execute 'set local role anon';
+  perform public.registrar_dispositivo('https://push.prueba/alertas-uno', 'clave', 'auth', '{}'::jsonb);
+  perform public.registrar_dispositivo('https://push.prueba/alertas-dos', 'clave', 'auth', '{}'::jsonb);
+  select public.guardar_alerta('https://push.prueba/alertas-uno', 'bajo', 600) into v_uno;
+  select public.guardar_alerta('https://push.prueba/alertas-dos', 'alto', 660) into v_dos;
+
+  v_fallo := false;
+  begin
+    perform count(*) from public.alerta_precio;
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: anon pudo leer alerta_precio directamente';
+  end if;
+  v_fallo := false;
+  begin
+    insert into public.alerta_precio (dispositivo_id, tipo, umbral)
+    values (1, 'bajo', 600);
+  exception when insufficient_privilege then
+    v_fallo := true;
+  end;
+  if not v_fallo then
+    raise exception 'Fallo: anon pudo escribir alerta_precio directamente';
+  end if;
+  select count(*) into v_total from public.listar_alertas('https://push.prueba/alertas-uno');
+  if v_total <> 1 then
+    raise exception 'Fallo: listar_alertas expuso alertas de otro endpoint';
+  end if;
+  perform public.borrar_alerta('https://push.prueba/alertas-uno', v_dos);
+  select count(*) into v_total from public.listar_alertas('https://push.prueba/alertas-dos');
+  if v_total <> 1 then
+    raise exception 'Fallo: borrar_alerta borró una alerta de otro endpoint';
+  end if;
+  perform public.borrar_alerta('https://push.prueba/alertas-uno', v_uno);
+  select count(*) into v_total from public.listar_alertas('https://push.prueba/alertas-uno');
+  if v_total <> 0 then
+    raise exception 'Fallo: borrar_alerta no borró la alerta propia';
+  end if;
+  raise notice 'OK: alerta_precio solo se usa mediante RPC y por su endpoint';
+end;
+$$;
+
+do $$
+declare
   v_a uuid;
   v_b uuid;
   v_serie integer;

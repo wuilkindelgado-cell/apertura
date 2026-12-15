@@ -48,6 +48,14 @@ import {
   estadoAvisos,
   type EstadoAvisos,
 } from "@/lib/avisos"
+import {
+  borrarAlerta,
+  guardarAlerta,
+  listarAlertas,
+  textoAlerta,
+  type AlertaPrecio,
+  type TipoAlerta,
+} from "@/lib/alertas"
 
 const porcentaje = new Intl.NumberFormat("es-PE", { style: "percent", maximumFractionDigits: 1 })
 const numero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 })
@@ -109,6 +117,7 @@ function Rango({ bajo, alto, centro }: { bajo: number; alto: number; centro: num
 }
 
 function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }) {
+  const [mensajeAlerta, setMensajeAlerta] = useState("")
   const amplitud = Math.max(rango.precioAlto - rango.precioBajo, Number.EPSILON)
   const referencia = Math.min(
     100,
@@ -139,6 +148,24 @@ function TarjetaRangoDia({ rango, futuro }: { rango: RangoDia; futuro: boolean }
             Orden límite en {monedaDos.format(rango.precioCompra)} ({conSigno(rango.caidaP20Pct)}{" "}
             bajo la apertura). Se alcanza ~1 de cada 6 días; si no se llena, no compras ese día.
           </p>
+          {!futuro && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void guardarAlerta("compra")
+                  .then(() => setMensajeAlerta("Te avisaremos si llega a este precio."))
+                  .catch((error: unknown) =>
+                    setMensajeAlerta(
+                      error instanceof Error ? error.message : "No se pudo crear la alerta.",
+                    ),
+                  )
+              }}
+            >
+              Avísame si llega a este precio
+            </Button>
+          )}
+          {mensajeAlerta && <p className="fine-print alerta-mensaje">{mensajeAlerta}</p>}
         </div>
         {rango.evento && (
           <Badge className="day-range-event">
@@ -268,7 +295,7 @@ export function Hoy({
       {estadoHoy !== "al-dia" && (
         <p className={"stale-signal " + estadoHoy} role="status">
           {estadoHoy === "pendiente"
-            ? "La señal de hoy sale a las 8:50 a. m. (Nueva York). Mientras tanto ves la anterior."
+            ? "La señal de hoy sale a las 9:20 a. m. (Nueva York). Mientras tanto ves la anterior."
             : "Hoy no se generó la señal. Lo que ves abajo es la del último día disponible."}
         </p>
       )}
@@ -359,7 +386,7 @@ export function Hoy({
             )}
           </details>
           <p className="calculated">
-            Calculado a las 8:50 a. m. (Nueva York) con los futuros del S&P 500.
+            Calculado a las 9:15 a. m. (Nueva York) con los futuros del S&P 500.
           </p>
         </CardContent>
       </Card>
@@ -901,6 +928,153 @@ const nombresTarea: Record<string, string> = {
   calendario: "Agenda",
 }
 
+function AlertasPrecio({
+  estadoAviso,
+  activar,
+}: {
+  estadoAviso: EstadoAvisos
+  activar: () => Promise<void>
+}) {
+  const [alertas, setAlertas] = useState<AlertaPrecio[]>([])
+  const [tipo, setTipo] = useState<TipoAlerta>("bajo")
+  const [umbral, setUmbral] = useState("")
+  const [error, setError] = useState("")
+  const [cargando, setCargando] = useState(false)
+  const recargar = async () => {
+    try {
+      setAlertas(await listarAlertas())
+      setError("")
+    } catch (causa) {
+      setError(causa instanceof Error ? causa.message : "No se pudieron cargar las alertas.")
+    }
+  }
+  useEffect(() => {
+    if (estadoAviso === "activos") {
+      void listarAlertas()
+        .then((nuevasAlertas) => {
+          setAlertas(nuevasAlertas)
+          setError("")
+        })
+        .catch((causa: unknown) =>
+          setError(causa instanceof Error ? causa.message : "No se pudieron cargar las alertas."),
+        )
+    }
+  }, [estadoAviso])
+  const agregar = async () => {
+    const valor = Number(umbral)
+    if (tipo !== "compra" && (!Number.isFinite(valor) || valor <= 0)) {
+      setError("Escribe un valor mayor que cero.")
+      return
+    }
+    setCargando(true)
+    try {
+      await guardarAlerta(tipo, tipo === "compra" ? undefined : valor)
+      setUmbral("")
+      await recargar()
+    } catch (causa) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar la alerta.")
+    } finally {
+      setCargando(false)
+    }
+  }
+  const alternarCompra = async (activa: boolean) => {
+    const compra = alertas.find((alerta) => alerta.tipo === "compra")
+    try {
+      if (activa && !compra) await guardarAlerta("compra")
+      if (!activa && compra) await borrarAlerta(compra.id)
+      await recargar()
+    } catch (causa) {
+      setError(causa instanceof Error ? causa.message : "No se pudo cambiar la alerta.")
+    }
+  }
+  return (
+    <>
+      <div className="section-heading">
+        <h2>Alertas de precio</h2>
+      </div>
+      {estadoAviso !== "activos" ? (
+        <Card className="avisos-card">
+          <CardContent>
+            <p>Activa los avisos primero para recibir alertas de precio.</p>
+            <Button onClick={() => void activar()}>Activar avisos</Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="alertas-precio-card">
+          <CardContent>
+            <p className="fine-print">Se revisa cada 10 minutos con la bolsa abierta.</p>
+            <label className="setting">
+              <span>
+                <b>Precio para comprar barato</b>
+                <small>Avísame una vez al día si VOO llega al límite sugerido.</small>
+              </span>
+              <Switch
+                checked={alertas.some((alerta) => alerta.tipo === "compra")}
+                onCheckedChange={(activa) => void alternarCompra(activa)}
+                aria-label="Precio para comprar barato"
+              />
+            </label>
+            {alertas.length > 0 && (
+              <div className="alertas-lista">
+                {alertas.map((alerta) => (
+                  <div className="setting" key={alerta.id}>
+                    <span>{textoAlerta(alerta)}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Borrar ${textoAlerta(alerta)}`}
+                      onClick={() =>
+                        void borrarAlerta(alerta.id)
+                          .then(recargar)
+                          .catch((causa: unknown) =>
+                            setError(
+                              causa instanceof Error
+                                ? causa.message
+                                : "No se pudo borrar la alerta.",
+                            ),
+                          )
+                      }
+                    >
+                      Borrar
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="alerta-formulario">
+              <select
+                value={tipo}
+                onChange={(evento) => setTipo(evento.target.value as TipoAlerta)}
+              >
+                <option value="bajo">Si baja a</option>
+                <option value="alto">Si sube a</option>
+                <option value="movimiento">Si se mueve más de (%)</option>
+                <option value="compra">Precio para comprar barato</option>
+              </select>
+              {tipo !== "compra" && (
+                <input
+                  aria-label="Valor de la alerta"
+                  inputMode="decimal"
+                  min="0.01"
+                  onChange={(evento) => setUmbral(evento.target.value)}
+                  placeholder={tipo === "movimiento" ? "2" : "600"}
+                  step="0.01"
+                  type="number"
+                  value={umbral}
+                />
+              )}
+              <Button disabled={cargando} onClick={() => void agregar()} size="sm">
+                Agregar
+              </Button>
+            </div>
+            {error && <p className="fine-print avisos-error">{error}</p>}
+          </CardContent>
+        </Card>
+      )}
+    </>
+  )
+}
+
 export function Ajustes({
   datos,
   estado,
@@ -1034,7 +1208,7 @@ export function Ajustes({
           {(
             [
               ["noticias", "Noticias importantes", "Apenas sale algo que puede mover la bolsa"],
-              ["premarket", "Señal de la mañana", "8:50 a. m. de Nueva York"],
+              ["premarket", "Señal de la mañana", "9:20 a. m. de Nueva York"],
               ["resultado", "Resultado de la apertura", "9:40 a. m. de Nueva York"],
               ["nocturna", "Idea para mañana", "4:45 p. m. de Nueva York"],
             ] as const
@@ -1053,6 +1227,7 @@ export function Ajustes({
           ))}
         </CardContent>
       </Card>
+      <AlertasPrecio estadoAviso={estadoAviso} activar={activar} />
       <div className="section-heading">
         <h2>Sobre la app</h2>
       </div>

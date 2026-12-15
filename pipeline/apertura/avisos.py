@@ -26,18 +26,26 @@ def enviar(
     cuerpo: str,
     url: str = "/",
     enviar_fn=webpush,
+    endpoint: str | None = None,
 ) -> int:
-    """Envía un aviso al tipo elegido y elimina suscripciones vencidas."""
+    """Envía un aviso al tipo elegido o a un endpoint y elimina suscripciones vencidas."""
     clave = os.getenv("VAPID_PRIVATE_KEY")
     if not clave:
         REGISTRO.info("No se envían avisos: VAPID_PRIVATE_KEY no está configurada")
         return 0
     with conn.cursor() as cursor:
-        cursor.execute(
-            """select endpoint, p256dh, auth from public.dispositivo_push
-               where avisos ->> %s = 'true'""",
-            (tipo,),
-        )
+        if endpoint is None:
+            cursor.execute(
+                """select endpoint, p256dh, auth from public.dispositivo_push
+                   where avisos ->> %s = 'true'""",
+                (tipo,),
+            )
+        else:
+            cursor.execute(
+                """select endpoint, p256dh, auth from public.dispositivo_push
+                   where endpoint = %s""",
+                (endpoint,),
+            )
         dispositivos = cursor.fetchall()
     enviados = 0
     for endpoint, p256dh, auth in dispositivos:
