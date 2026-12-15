@@ -6,7 +6,7 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => cliente),
 }))
 
-import { armarMercados, crearFuenteDatos, datosEjemplo, datosSupabase } from "."
+import { armarMercados, crearFuenteDatos, datosEjemplo, datosSupabase, resumirHistorial } from "."
 
 describe("selección de fuente de datos", () => {
   beforeEach(() => vi.clearAllMocks())
@@ -148,5 +148,33 @@ describe("mercados globales de Hoy", () => {
 
   it("omite los mercados sin datos", () => {
     expect(armarMercados([], [])).toEqual([])
+  })
+})
+
+describe("resumen del historial", () => {
+  const dia = (acerto: boolean, dentro_rango: boolean, i: number) => ({
+    fecha: `2026-11-${String(30 - i).padStart(2, "0")}`,
+    direccion: "alza",
+    variacion_pct: 0.1,
+    acerto,
+    dentro_rango,
+  })
+  it("calcula cada ventana con sus propios días", () => {
+    // 7 aciertos recientes y luego 3 fallos: 7 días = 100 %, total = 70 %.
+    const filas = [
+      ...Array.from({ length: 7 }, (_, i) => dia(true, true, i)),
+      ...Array.from({ length: 3 }, (_, i) => dia(false, false, i + 7)),
+    ]
+    const r = resumirHistorial(filas, 0.85, 0.56)
+    expect(r.metricas.map((m) => m.acierto)).toEqual([1, 0.7, 0.7])
+    expect(r.metricas[2].rango).toBeCloseTo(0.7)
+    expect(r.metricas.map((m) => m.dias)).toEqual([7, 10, 10])
+    expect(r.lineasBase.map((b) => b.acierto)).toEqual([0.85, 0.56])
+  })
+  it("sin datos devuelve ceros y oculta líneas base desconocidas", () => {
+    const r = resumirHistorial([], 0, 0)
+    expect(r.metricas.every((m) => m.acierto === 0)).toBe(true)
+    expect(r.lineasBase).toEqual([])
+    expect(r.dias).toEqual([])
   })
 })

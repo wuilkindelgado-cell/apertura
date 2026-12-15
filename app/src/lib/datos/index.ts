@@ -34,7 +34,7 @@ export interface ExplicacionDatos {
 }
 
 export interface HistorialDatos {
-  metricas: Array<{ etiqueta: string; acierto: number; rango: number }>
+  metricas: Array<{ etiqueta: string; acierto: number; rango: number; dias?: number }>
   lineasBase: Array<{ nombre: string; acierto: number }>
   dias: Array<{
     fecha: string
@@ -359,6 +359,40 @@ export function armarMercados(
 }
 
 /** Adaptador de lectura de las tablas y vista publicadas por las migraciones de Supabase. */
+/** Resume el historial de aciertos: los días vienen del más reciente al más antiguo. */
+export function resumirHistorial(
+  filas: Fila[],
+  aciertoSenal: number,
+  aciertoSiempreAlza: number,
+): HistorialDatos {
+  const dias = filas.map((f) => ({
+    fecha: String(f.fecha),
+    direccion: String(f.direccion),
+    resultado: `${numero(f.variacion_pct).toFixed(2)} %`,
+    acerto: Boolean(f.acerto),
+    dentroRango: Boolean(f.dentro_rango),
+  }))
+  const tasa = (lista: typeof dias, campo: "acerto" | "dentroRango") =>
+    lista.length ? lista.filter((d) => d[campo]).length / lista.length : 0
+  const ventana = (etiqueta: string, n?: number) => {
+    const lista = n ? dias.slice(0, n) : dias
+    return {
+      etiqueta,
+      acierto: tasa(lista, "acerto"),
+      rango: tasa(lista, "dentroRango"),
+      dias: lista.length,
+    }
+  }
+  return {
+    metricas: [ventana("7 días", 7), ventana("30 días", 30), ventana("Total")],
+    lineasBase: [
+      { nombre: "Señal de futuros ES (backtest)", acierto: aciertoSenal },
+      { nombre: "Siempre alza (histórico)", acierto: aciertoSiempreAlza },
+    ].filter((base) => base.acierto > 0),
+    dias: dias.slice(0, 30),
+  }
+}
+
 export function datosSupabase(url: string, key: string): FuenteDatos {
   const supabase: SupabaseClient = createClient(url, key)
   const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
@@ -446,35 +480,29 @@ export function datosSupabase(url: string, key: string): FuenteDatos {
       }
     },
     async historial(activo) {
-      const { data, error } = await supabase
-        .from("v_acierto")
-        .select("*, serie:serie_id!inner(codigo)")
-        .eq("serie.codigo", activo)
-        .eq("momento", "premarket")
-        .order("fecha", { ascending: false })
-        .limit(30)
-      if (error) throw error
-      const dias = ((data ?? []) as unknown as Fila[]).map((f) => ({
-        fecha: String(f.fecha),
-        direccion: String(f.direccion),
-        resultado: `${numero(f.variacion_pct).toFixed(2)} %`,
-        acerto: Boolean(f.acerto),
-        dentroRango: Boolean(f.dentro_rango),
-      }))
-      const acierto = dias.length ? dias.filter((d) => d.acerto).length / dias.length : 0
-      const rango = dias.length ? dias.filter((d) => d.dentroRango).length / dias.length : 0
-      return {
-        metricas: [
-          { etiqueta: "7 días", acierto, rango },
-          { etiqueta: "30 días", acierto, rango },
-          { etiqueta: "Total", acierto, rango },
-        ],
-        lineasBase: [
-          { nombre: "Señal de futuros ES", acierto: 0.85 },
-          { nombre: "Siempre alza", acierto: 0.56 },
-        ],
-        dias,
-      }
+      const [historial, modelos] = await Promise.all([
+        supabase
+          .from("v_acierto")
+          .select("*, serie:serie_id!inner(codigo)")
+          .eq("serie.codigo", activo)
+          .eq("momento", "premarket")
+          .order("fecha", { ascending: false })
+          .limit(2000),
+        supabase
+          .from("prediccion")
+          .select("momento, serie:serie_id!inner(codigo), modelo:modelo_id(acierto_backtest)")
+          .eq("serie.codigo", activo)
+          .order("fecha_objetivo", { ascending: false })
+          .limit(4),
+      ])
+      if (historial.error) throw historial.error
+      if (modelos.error) throw modelos.error
+      const filas = (modelos.data ?? []) as unknown as Fila[]
+      return resumirHistorial(
+        (historial.data ?? []) as unknown as Fila[],
+        aciertoBacktest(filas.find((f) => f.momento === "premarket")),
+        aciertoBacktest(filas.find((f) => f.momento === "nocturna")),
+      )
     },
     async calendario(rango) {
       const limite = rango === "hoy" ? 2 : 10
