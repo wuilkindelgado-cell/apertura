@@ -4,13 +4,22 @@ import {
   IconoCalendario,
   IconoHistorial,
   IconoHoy,
+  IconoNoticias,
   type IconoProps,
 } from "@/components/Iconos"
 import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorPantalla } from "@/components/ErrorPantalla"
-import { Agenda, Ajustes, Cargando, ErrorDatos, Hoy, Resultados } from "@/components/Pantallas"
+import {
+  Agenda,
+  Ajustes,
+  Cargando,
+  ErrorDatos,
+  Hoy,
+  Noticias,
+  Resultados,
+} from "@/components/Pantallas"
 import {
   esModoDemo,
   fuenteDatos,
@@ -21,12 +30,13 @@ import {
   type ExplicacionDatos,
   type HistorialDatos,
   type HoyDatos,
+  type NoticiaDatos,
   type SimulacionDatos,
 } from "@/lib/datos"
 import "./App.css"
 
-type Pagina = "hoy" | "resultados" | "agenda" | "ajustes"
-type DatosHoy = { hoy: HoyDatos; explicacion: ExplicacionDatos }
+type Pagina = "hoy" | "noticias" | "resultados" | "agenda" | "ajustes"
+type DatosHoy = { hoy: HoyDatos; explicacion: ExplicacionDatos; noticias: NoticiaDatos[] }
 type DatosResultados = { historial: HistorialDatos; simulacion: SimulacionDatos }
 type DatosAjustes = { ajustes: AjustesDatos; estado: EstadoPipeline }
 
@@ -36,6 +46,7 @@ const navegacion: Array<{
   icono: (props: IconoProps) => React.ReactElement
 }> = [
   { id: "hoy", etiqueta: "Hoy", icono: IconoHoy },
+  { id: "noticias", etiqueta: "Noticias", icono: IconoNoticias },
   { id: "resultados", etiqueta: "Resultados", icono: IconoHistorial },
   { id: "agenda", etiqueta: "Agenda", icono: IconoCalendario },
   { id: "ajustes", etiqueta: "Ajustes", icono: IconoAjustes },
@@ -57,7 +68,15 @@ function ActualizacionPwa() {
 }
 
 function App() {
-  const [pagina, setPagina] = useState<Pagina>("hoy")
+  const [pagina, setPagina] = useState<Pagina>(() => {
+    const valor = new URLSearchParams(window.location.search).get("pestana")
+    return valor === "noticias" ||
+      valor === "resultados" ||
+      valor === "agenda" ||
+      valor === "ajustes"
+      ? valor
+      : "hoy"
+  })
   const [activo, setActivo] = useState<Activo>("VOO")
   const [rango, setRango] = useState<"hoy" | "semana">("hoy")
   const clave = [pagina, activo, rango].join("|")
@@ -67,13 +86,11 @@ function App() {
     let vigente = true
     const cargar = async (): Promise<unknown> => {
       if (pagina === "hoy") {
-        const hoy = await fuenteDatos.hoy(activo)
-        const [, explicacion] = await Promise.all([
-          Promise.resolve(hoy),
-          fuenteDatos.explicacion(hoy.premarket.id),
-        ])
-        return { hoy, explicacion } satisfies DatosHoy
+        const [hoy, noticias] = await Promise.all([fuenteDatos.hoy(activo), fuenteDatos.noticias()])
+        const explicacion = await fuenteDatos.explicacion(hoy.premarket.id)
+        return { hoy, explicacion, noticias } satisfies DatosHoy
       }
+      if (pagina === "noticias") return fuenteDatos.noticias()
       if (pagina === "resultados") {
         const [historial, simulacion] = await Promise.all([
           fuenteDatos.historial(activo),
@@ -108,19 +125,29 @@ function App() {
   const datos = cargando ? undefined : carga?.datos
   const error = cargando ? "" : (carga?.error ?? "")
   const setError = (mensaje: string) => setCarga({ clave, datos, error: mensaje })
-  const guardarAvisos = (avisos: AjustesDatos["avisos"]) => {
-    void fuenteDatos
-      .guardarAjustes?.(avisos)
-      .catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : "No se pudieron guardar los ajustes."),
-      )
+  const guardarAvisos = async (avisos: AjustesDatos["avisos"]) => {
+    try {
+      await fuenteDatos.guardarAjustes?.(avisos)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudieron guardar los ajustes.")
+      throw cause
+    }
   }
 
   let contenido: React.ReactNode = <Cargando />
   if (!cargando && error) contenido = <ErrorDatos error={error} />
   else if (!cargando && pagina === "hoy") {
     const pantalla = datos as DatosHoy
-    contenido = <Hoy datos={pantalla.hoy} explicacion={pantalla.explicacion} />
+    contenido = (
+      <Hoy
+        datos={pantalla.hoy}
+        explicacion={pantalla.explicacion}
+        noticias={pantalla.noticias}
+        alVerNoticias={() => setPagina("noticias")}
+      />
+    )
+  } else if (!cargando && pagina === "noticias") {
+    contenido = <Noticias noticias={datos as NoticiaDatos[]} />
   } else if (!cargando && pagina === "resultados") {
     const pantalla = datos as DatosResultados
     contenido = <Resultados historial={pantalla.historial} simulacion={pantalla.simulacion} />

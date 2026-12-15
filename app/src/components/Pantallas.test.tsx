@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Agenda, Ajustes, Hoy, Resultados } from "./Pantallas"
+import { Agenda, Ajustes, Hoy, Noticias, Resultados } from "./Pantallas"
 import { datosEjemplo } from "@/lib/datos"
 import { formatoHoras } from "@/lib/formato"
 import App from "@/App"
@@ -57,6 +57,32 @@ describe("pantallas", () => {
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument()
   })
 
+  it("muestra noticias importantes, todas y el estado vacío", async () => {
+    const user = userEvent.setup()
+    render(<Noticias noticias={await datosEjemplo.noticias()} />)
+    expect(screen.getAllByText("Alta importancia")).toHaveLength(2)
+    await user.click(screen.getByRole("tab", { name: "Todas" }))
+    expect(screen.getByText(/empresas tecnológicas/i)).toBeInTheDocument()
+
+    render(<Noticias noticias={[]} />)
+    expect(
+      screen.getByText("No hubo noticias de alto impacto en los últimos 3 días."),
+    ).toBeInTheDocument()
+  })
+
+  it("muestra en Hoy el resumen de noticias importantes", async () => {
+    const datos = await datosEjemplo.hoy("VOO")
+    render(
+      <Hoy
+        datos={datos}
+        explicacion={await datosEjemplo.explicacion(datos.premarket.id)}
+        noticias={await datosEjemplo.noticias()}
+      />,
+    )
+    expect(screen.getByText(/2 noticias importantes hoy/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ver noticias →" })).toBeInTheDocument()
+  })
+
   it("muestra horas de Nueva York y Lima", () => {
     const horas = formatoHoras("2026-12-14T13:30:00Z")
     expect(horas.et).toContain("08:30")
@@ -73,5 +99,12 @@ describe("pantallas", () => {
     expect(
       await screen.findByText(/Movimiento esperado: entre \+0.1 % y \+0.48 %/),
     ).toBeInTheDocument()
+  })
+
+  it("abre Noticias cuando la URL lo indica", async () => {
+    window.history.pushState({}, "", "?pestana=noticias")
+    render(<App />)
+    expect(await screen.findByRole("heading", { name: "Noticias" })).toBeInTheDocument()
+    window.history.pushState({}, "", "/")
   })
 })

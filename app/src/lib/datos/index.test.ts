@@ -54,6 +54,58 @@ describe("selección de fuente de datos", () => {
     )
   })
 
+  it("mapea las noticias publicadas recientemente", async () => {
+    const consulta = {
+      select: vi.fn(),
+      gte: vi.fn(),
+      order: vi.fn(),
+      limit: vi.fn().mockResolvedValue({
+        data: [
+          {
+            id: 9,
+            titulo: "Original headline",
+            resumen_es: "Resumen simple",
+            url: "https://ejemplo.com/noticia",
+            publicada_en: "2026-12-14T15:00:00Z",
+            categoria: "macro",
+            impacto: "sube",
+            importancia: 3,
+            analisis: "Puede impulsar el mercado.",
+            fuente: { nombre: "Reuters" },
+          },
+        ],
+        error: null,
+      }),
+    }
+    consulta.select.mockReturnValue(consulta)
+    consulta.gte.mockReturnValue(consulta)
+    consulta.order.mockReturnValue(consulta)
+    cliente.from.mockReturnValue(consulta)
+
+    await expect(datosSupabase("https://ejemplo.supabase.co", "clave").noticias()).resolves.toEqual(
+      [
+        {
+          id: 9,
+          titulo: "Original headline",
+          resumen: "Resumen simple",
+          url: "https://ejemplo.com/noticia",
+          publicadaEn: "2026-12-14T15:00:00Z",
+          categoria: "macro",
+          impacto: "sube",
+          importancia: 3,
+          analisis: "Puede impulsar el mercado.",
+          fuente: "Reuters",
+        },
+      ],
+    )
+    expect(consulta.select).toHaveBeenCalledWith(
+      "id, titulo, url, publicada_en, categoria, resumen_es, impacto, importancia, analisis, fuente:fuente_id(nombre)",
+    )
+    expect(consulta.gte).toHaveBeenCalledWith("publicada_en", expect.any(String))
+    expect(consulta.order).toHaveBeenCalledWith("publicada_en", { ascending: false })
+    expect(consulta.limit).toHaveBeenCalledWith(60)
+  })
+
   it("usa el acierto del modelo de la predicción premarket", async () => {
     const consulta = (data: unknown) => {
       const cadena = {
