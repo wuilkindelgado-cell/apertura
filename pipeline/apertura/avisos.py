@@ -131,18 +131,31 @@ def avisar_senal(conn, enviar_fn=webpush) -> int:
     if prediccion is None:
         REGISTRO.info("No hay predicción premarket de VOO para avisar")
         return 0
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """select c.direccion, c.prob_alza
+               from public.prediccion_cierre c join public.serie s on s.id = c.serie_id
+               where s.codigo = 'VOO' and c.momento = 'premarket' and c.fecha_objetivo = %s""",
+            (hoy,),
+        )
+        cierre = cursor.fetchone()
     direccion, prob_alza, bajo, alto = prediccion
     if direccion == "alza":
-        titulo = "Oráculo: probablemente SUBA"
+        titulo = "VOO: probablemente abra SUBIENDO"
         acierto = float(prob_alza) * 100
     elif direccion == "baja":
-        titulo = "Oráculo: probablemente BAJE"
+        titulo = "VOO: probablemente abra BAJANDO"
         acierto = (1 - float(prob_alza)) * 100
     else:
-        titulo = "Oráculo: sin señal clara"
+        titulo = "VOO: apertura sin señal clara"
         acierto = 50
-    cuerpo = (
-        f"Movimiento esperado entre {float(bajo):.2f} % y {float(alto):.2f} %. "
-        f"Acertó {acierto:.0f} de cada 100 veces en el pasado."
-    )
+    cuerpo = f"Apertura entre {float(bajo):+.2f} % y {float(alto):+.2f} %"
+    cuerpo += "." if direccion == "neutral" else f" ({acierto:.0f} % de confianza)."
+    if cierre is not None:
+        direccion_cierre, prob_cierre = str(cierre[0]), float(cierre[1])
+        if direccion_cierre == "neutral":
+            cuerpo += " Cierre: sin señal clara."
+        else:
+            verbo = "arriba" if direccion_cierre == "alza" else "abajo"
+            cuerpo += f" Cierre: {verbo} de ayer ({max(prob_cierre, 1 - prob_cierre):.0%} de confianza)."
     return enviar(conn, "senal", titulo, cuerpo, enviar_fn=enviar_fn)

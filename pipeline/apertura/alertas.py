@@ -13,6 +13,7 @@ from pywebpush import webpush
 
 from apertura.avisos import enviar
 from apertura.calendario_bursatil import es_dia_de_mercado
+from apertura.cierre import actualizar_en_sesion
 from apertura.db import conectar, insertar_precio_puntual, mapa_series, registrar_ejecucion
 from apertura.fuentes.mercados import ultimo_cierre_valido
 
@@ -216,6 +217,9 @@ def main(argv: list[str] | None = None) -> int:
         with conectar() as conn, registrar_ejecucion(conn, "alertas") as ejecucion:
             precio, capturado_en = precio_actual_voo()
             guardar_precio_actual(conn, precio, capturado_en)
+            # Con --forzar fuera de horario, el precio no es de la sesión en curso.
+            if mercado_abierto(capturado_en):
+                actualizar_en_sesion(conn, precio, capturado_en)
             ejecucion.registros = revisar_alertas(
                 conn, precio, _cierre_anterior(conn, hoy), _precio_compra_hoy(conn, hoy), ahora
             )

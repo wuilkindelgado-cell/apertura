@@ -55,3 +55,5 @@ tags: [referencia]
 | **security definer** | Función de PostgreSQL que corre con los permisos de su dueño. Permite registrar o borrar una suscripción sin exponer la tabla de dispositivos. |
 | **Alerta de precio** | Aviso personal para un dispositivo cuando VOO baja, sube, alcanza el límite orientativo de compra o se mueve un porcentaje elegido. Se revisa cada diez minutos mientras la bolsa está abierta. |
 | **En vivo** | Tarjeta de Hoy que muestra la última captura de un minuto de VOO mientras la bolsa está abierta. Indica su hora, la variación frente al cierre anterior y, tras el cierre, conserva la última media hora como «Cierre de hoy». |
+| **Confianza de hoy** | Probabilidad que el modelo da a su señal de ese día. Crece con el tamaño del movimiento; se comprobó que coincide con la frecuencia real de aciertos (eso es estar *calibrado*). |
+| **Vencimiento de futuros** | Día en que termina un contrato y el mercado pasa al siguiente (marzo, junio, septiembre y diciembre). El cambio de precio entre contratos no es una subida ni una bajada real. |

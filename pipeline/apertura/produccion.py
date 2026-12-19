@@ -26,6 +26,7 @@ from apertura.calendario_bursatil import (
     siguiente_dia_de_mercado,
     ventana,
 )
+from apertura.cierre import guardar_cierre
 from apertura.config import url_base_datos
 from apertura.db import conectar, mapa_series, registrar_ejecucion
 from apertura.features.dataset import HORA_ES_PREMARKET, DatosHistoricos, construir_dataset
@@ -36,6 +37,7 @@ from apertura.modelo.backtest import (
     columnas_features,
     filas_entrenables,
 )
+from apertura.modelo.cierre import direccion_segura, prob_apertura
 from apertura.modelo.rango import (
     MULTIPLICADOR_EVENTO,
     predecir_rango,
@@ -43,6 +45,7 @@ from apertura.modelo.rango import (
 )
 from apertura.modelo.rango import ajustar as ajustar_rango_har
 from apertura.simulacion import ejecutar_simulacion
+from apertura.vencimiento import corregir_salto_de_contrato
 
 REGISTRO = logging.getLogger(__name__)
 ZONA_ET = ZoneInfo("America/New_York")
@@ -101,15 +104,14 @@ def verificar_datos_frescos(datos: DatosHistoricos, momento: Momento, fecha: dat
             raise RuntimeError(f"Falta el cierre de VOO del {anterior}: la ingesta nocturna no se completó")
 
 
-def regla_premarket(es_overnight: float, acierto: float) -> tuple[str, float, str]:
-    """Aplica la regla ADR-017 de seguir la dirección de los futuros ES."""
+def regla_premarket(es_overnight: float) -> tuple[str, float, str]:
+    """Sigue a los futuros ES (ADR-017) con una probabilidad según el tamaño del movimiento (ADR-030)."""
     if not np.isfinite(es_overnight):
         raise RuntimeError("Faltan datos de ES a las 09:00 o 16:00 ET para la predicción premarket")
-    if es_overnight > 0:
-        return "alza", acierto, "media"
-    if es_overnight < 0:
-        return "baja", 1 - acierto, "media"
-    return "neutral", 0.5, "media"
+    probabilidad = prob_apertura(es_overnight)
+    certeza = max(probabilidad, 1 - probabilidad)
+    confianza = "alta" if certeza >= 0.9 else "media" if certeza >= 0.75 else "baja"
+    return direccion_segura(probabilidad), probabilidad, confianza
 
 
 def regla_nocturna(acierto: float) -> tuple[str, float, str]:
@@ -169,11 +171,15 @@ def _upsert_modelo(
     return modelo_id
 
 
-def _explicacion_premarket(overnight_pct: float, acierto: float) -> str:
+def _explicacion_premarket(overnight_pct: float, probabilidad: float) -> str:
     verbo = "suben" if overnight_pct > 0 else "bajan"
-    return (
-        f"Los futuros ES {verbo} {abs(overnight_pct):.2f} % desde el cierre de ayer. "
-        f"Históricamente la apertura siguió a los futuros el {acierto:.0%} de las veces."
+    inicio = f"Los futuros ES {verbo} {abs(overnight_pct):.2f} % desde el cierre de ayer. "
+    if direccion_segura(probabilidad) == "neutral":
+        return inicio + "Es un movimiento demasiado pequeño para saber hacia dónde abrirá."
+    certeza = max(probabilidad, 1 - probabilidad)
+    return inicio + (
+        f"Con un movimiento de ese tamaño, la apertura va en esa dirección unas {certeza * 100:.0f} "
+        "de cada 100 veces."
     )
 
 
@@ -202,7 +208,8 @@ def predecir(
     seleccion = _selecciones(conn)[clave]
     acierto = float(seleccion["acierto_linea_base"])
     regla = "futuros" if momento == "premarket" else "siempre_alza"
-    version = f"{momento}-{'futuros' if momento == 'premarket' else 'siempre-alza'}-cqr-v1-{serie}"
+    prefijo = "futuros-cqr-v2" if momento == "premarket" else "siempre-alza-cqr-v1"
+    version = f"{momento}-{prefijo}-{serie}"
     serie_id = mapa_series(conn).get(serie)
     if serie_id is None:
         raise RuntimeError(f"La serie {serie} no existe en la tabla serie")
@@ -228,9 +235,9 @@ def predecir(
     )
     if momento == "premarket":
         overnight = float(fila.iloc[0].get("es_overnight", np.nan))
-        direccion, probabilidad, confianza = regla_premarket(overnight, acierto)
+        direccion, probabilidad, confianza = regla_premarket(overnight)
         factores = {"es_overnight_pct": overnight * 100, "p50_pct": float(p50[0] * 100)}
-        explicacion = _explicacion_premarket(overnight * 100, acierto)
+        explicacion = _explicacion_premarket(overnight * 100, probabilidad)
         algoritmo = "Regla de futuros ES y rango cuantílico LightGBM calibrado con CQR"
     else:
         direccion, probabilidad, confianza = regla_nocturna(acierto)
@@ -290,6 +297,8 @@ def predecir_todas(
     tarea = f"prediccion-{momento}"
     with registrar_ejecucion(conn, tarea) as ejecucion:
         datos = cargar_datos_postgres(url_base_datos())
+        if momento == "premarket":
+            datos = corregir_salto_de_contrato(datos, fecha)
         ejecucion.registros = sum(
             predecir(conn, momento, fecha, serie, forzar=forzar, datos=datos, parametros=parametros)
             for serie in SERIES
@@ -299,6 +308,12 @@ def predecir_todas(
         except Exception as error:  # El rango complementa la señal principal, no la interrumpe.
             conn.rollback()
             REGISTRO.warning("No se pudo calcular el rango de VOO para %s: %s", fecha, error)
+        try:
+            variacion = _variacion_es_premarket(datos, fecha) if momento == "premarket" else 0.0
+            guardar_cierre(conn, fecha, momento, variacion)
+        except Exception as error:
+            conn.rollback()
+            REGISTRO.warning("No se pudo calcular el cierre de VOO para %s: %s", fecha, error)
     return ejecucion.registros
 
 
