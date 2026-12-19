@@ -60,7 +60,8 @@ jobs:
         run: |
           uv run python -m apertura.ingesta es-horario --dias 5
           uv run python -m apertura.ingesta mercados --incluir-hoy-extranjeros
-          uv run python -m apertura.ingesta noticias
+          uv run python -m apertura.ingesta noticias \
+            || echo "::warning::Fallaron las noticias; la señal se calcula igual."
       - name: Generar predicción premarket
         if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
         working-directory: pipeline

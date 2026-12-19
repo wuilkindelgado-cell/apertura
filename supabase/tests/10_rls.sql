@@ -95,8 +95,9 @@ begin
   returning id into v_modelo;
   insert into public.prediccion (
     modelo_id, serie_id, fecha_objetivo, momento, prob_alza, direccion,
-    confianza, rango_bajo_pct, rango_alto_pct
-  ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50);
+    confianza, rango_bajo_pct, rango_alto_pct, generada_en
+  ) values (v_modelo, v_serie, date '2026-12-15', 'premarket', 0.70, 'alza', 'alta', 0.10, 0.50,
+    timestamptz '2026-12-15 09:15 America/New_York');
   insert into public.prediccion_rango (
     serie_id, fecha_objetivo, momento, version, precio_referencia, rango_esperado_pct,
     caida_p20_pct, subida_p80_pct, precio_compra, precio_bajo, precio_alto
