@@ -1120,6 +1120,111 @@ h2 {
   margin-top: 12px;
 }
 
+.day-predictions > h2 {
+  margin: 0 0 10px;
+  font-size: 1.18rem;
+}
+
+.day-predictions-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.day-prediction-card.signal-alza {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--verde) 18%, var(--fondo-tarjeta)),
+    var(--fondo-tarjeta) 70%
+  );
+}
+
+.day-prediction-card.signal-baja {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--rojo) 18%, var(--fondo-tarjeta)),
+    var(--fondo-tarjeta) 70%
+  );
+}
+
+.day-prediction-card.signal-neutral {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--texto-secundario) 12%, var(--fondo-tarjeta)),
+    var(--fondo-tarjeta) 70%
+  );
+}
+
+.day-prediction-card [data-slot="card-header"] {
+  gap: 2px;
+  padding-bottom: 5px;
+}
+
+.day-prediction-card small {
+  display: block;
+  color: var(--texto-secundario);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.day-prediction-kicker,
+.day-prediction-card p {
+  margin: 0;
+}
+
+.day-prediction-kicker {
+  font-weight: 700;
+}
+
+.day-prediction-direction {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.signal-alza .day-prediction-direction {
+  color: var(--verde);
+}
+.signal-baja .day-prediction-direction {
+  color: var(--rojo);
+}
+.signal-neutral .day-prediction-direction {
+  color: var(--texto-secundario);
+}
+
+.day-prediction-change {
+  margin-top: 2px !important;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-prediction-range,
+.day-prediction-neutral {
+  margin-top: 6px !important;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.day-prediction-confidence {
+  margin-top: 12px !important;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.day-prediction-progress {
+  height: 5px;
+  margin: 5px 0 8px;
+}
+
+@media (min-width: 560px) {
+  .day-predictions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .vacio {
   margin: 0;
   padding: 2px 0;
@@ -1147,4 +1252,43 @@ h2 {
   [data-slot="tabs-trigger"][aria-selected="true"] {
     background: #636366 !important;
   }
+}
+
+.last-session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.last-session-row small {
+  display: block;
+  color: var(--texto-secundario);
+}
+
+.last-session-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-prediction-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.day-prediction-card {
+  gap: 8px;
+  padding-block: 16px;
+}
+
+.day-prediction-card .historical {
+  margin-top: 8px;
+}
+
+.day-prediction-card .calculated {
+  margin-top: 10px;
+  padding-top: 8px;
 }

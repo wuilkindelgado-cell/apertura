@@ -146,7 +146,7 @@ describe("selección de fuente de datos", () => {
     })
     const consultaNocturna = consulta({
       id: 2,
-      fecha_objetivo: "2026-12-15",
+      fecha_objetivo: "2026-12-14",
       momento: "nocturna",
       modelo: { acierto_backtest: 0.56 },
       serie: { codigo: "VOO" },
@@ -160,6 +160,9 @@ describe("selección de fuente de datos", () => {
 
     expect(datos.aciertoHistorico).toBe(0.87)
     expect(datos.premarket.generadaEn).toBe("2026-12-14T14:17:00Z")
+    // La tabla nueva puede no existir aún: esa consulta no debe impedir cargar Hoy.
+    expect(datos.cierre).toBeUndefined()
+    expect(datos.ultimaSesion).toBeUndefined()
     expect(consultaPremarket.select).toHaveBeenCalledWith(
       "*, serie:serie_id!inner(codigo), modelo:modelo_id(acierto_backtest)",
     )
@@ -174,6 +177,23 @@ describe("selección de fuente de datos", () => {
     ).resolves.toMatchObject({
       aciertoHistorico: 0.56,
     })
+
+    // Terminada la sesión, manda la fila nocturna del día siguiente.
+    cliente.from.mockReset()
+    cliente.from
+      .mockReturnValueOnce(consultaPremarket)
+      .mockReturnValueOnce(
+        consulta({
+          id: 3,
+          fecha_objetivo: "2026-12-15",
+          momento: "nocturna",
+          direccion: "neutral",
+        }),
+      )
+      .mockReturnValue(consulta(null))
+    await expect(
+      datosSupabase("https://ejemplo.supabase.co", "clave").hoy("VOO"),
+    ).resolves.toMatchObject({ premarket: { fecha: "2026-12-15", momento: "nocturna" } })
 
     cliente.from.mockReset()
     cliente.from.mockReturnValue(consulta(null))

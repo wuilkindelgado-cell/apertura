@@ -12,19 +12,15 @@ import {
 } from "recharts"
 import {
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
   ExternalLink,
   Info,
   Minus,
-  MoonStar,
   Share,
   TrendingDown,
   TrendingUp,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -43,7 +39,7 @@ import type {
 } from "@/lib/datos"
 import { animoDelDia } from "@/lib/datos/animo"
 import { estadoSenal, formatoHoras, primeraMayuscula } from "@/lib/formato"
-import { resumenDelDia } from "@/lib/resumen"
+import { PrediccionesDia, UltimaSesion } from "@/components/PrediccionesDia"
 import {
   activarAvisos,
   actualizarAvisos,
@@ -82,6 +78,10 @@ const fechaLarga = new Intl.DateTimeFormat("es-PE", {
   weekday: "long",
   day: "numeric",
   month: "long",
+  timeZone: "America/New_York",
+})
+const diaSemana = new Intl.DateTimeFormat("es-PE", {
+  weekday: "long",
   timeZone: "America/New_York",
 })
 const fechaCorta = new Intl.DateTimeFormat("es-PE", {
@@ -154,36 +154,6 @@ export function esPrecioEnVivoVisible(capturadoEn: string, ahora = new Date()) {
   return mercadoAbiertoNuevaYork(ahora) || ahora.getTime() - captura.getTime() <= 30 * 60_000
 }
 
-function Rango({
-  bajo,
-  alto,
-  cierreAnterior,
-}: {
-  bajo: number
-  alto: number
-  cierreAnterior?: number
-}) {
-  const limite = Math.max(Math.abs(bajo), Math.abs(alto), 0.5) * 1.25
-  const posicion = (valor: number) => ((valor + limite) / (2 * limite)) * 100
-  const precio = (porcentaje: number) =>
-    cierreAnterior === undefined ? undefined : cierreAnterior * (1 + porcentaje / 100)
-  return (
-    <div className="range" aria-label={"Rango esperado de " + bajo + " a " + alto + " por ciento"}>
-      <div className="range-track">
-        <span
-          style={{ left: posicion(bajo) + "%", width: posicion(alto) - posicion(bajo) + "%" }}
-        />
-        <i style={{ left: posicion(0) + "%" }} title="Cierre de ayer" />
-      </div>
-      <div className="range-meta">
-        <span>{precio(bajo) === undefined ? conSigno(bajo) : monedaDos.format(precio(bajo)!)}</span>
-        <span className="range-center">cierre de ayer</span>
-        <span>{precio(alto) === undefined ? conSigno(alto) : monedaDos.format(precio(alto)!)}</span>
-      </div>
-    </div>
-  )
-}
-
 /** Botón "¿Qué significa?": la explicación se dibuja fuera de la tarjeta y nunca se sale de la pantalla. */
 function Ayuda({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -223,7 +193,9 @@ function TarjetaRangoDia({
     <Card className="day-range-card">
       <CardHeader>
         <CardTitle>
-          {futuro ? "Rango de mañana" : "Rango de hoy"}{" "}
+          {futuro
+            ? `Rango del ${diaSemana.format(new Date(rango.fecha + "T16:00:00Z"))}`
+            : "Rango de hoy"}{" "}
           <Ayuda titulo="rango">
             Entre qué precios suele moverse VOO durante el día, según qué tan agitado está el
             mercado (VIX).
@@ -232,8 +204,8 @@ function TarjetaRangoDia({
       </CardHeader>
       <CardContent>
         <p className="day-range-main">
-          VOO se moverá normalmente entre <b>{monedaDos.format(rango.precioBajo)}</b> y{" "}
-          <b>{monedaDos.format(rango.precioAlto)}</b>
+          6 de cada 10 días VOO se queda todo el día entre{" "}
+          <b>{monedaDos.format(rango.precioBajo)}</b> y <b>{monedaDos.format(rango.precioAlto)}</b>.
         </p>
         <p className="subtle">Movimiento típico: ±{numero.format(rango.rangoEsperadoPct / 2)} %</p>
         <div className="day-range-bar" role="img" aria-label="Rango estimado de VOO">
@@ -455,21 +427,6 @@ function horaLimaDeLaSenal(ahora: Date) {
   }).format(objetivo)
 }
 
-function horaNuevaYork(fecha: string) {
-  return new Intl.DateTimeFormat("es-PE", {
-    timeZone: "America/New_York",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(fecha))
-}
-
-const LINEA_DECORATIVA: Record<string, string> = {
-  alza: "M0 104 C40 96 60 100 90 84 S140 70 170 62 S230 40 260 30 S300 14 320 8",
-  baja: "M0 14 C40 20 60 18 90 34 S140 48 170 58 S230 80 260 90 S300 104 320 110",
-  neutral: "M0 66 C40 56 70 74 110 62 S170 52 200 64 S270 74 320 60",
-}
-
 const DIRECCION_SIMPLE: Record<string, string> = {
   alza: "Sube",
   baja: "Baja",
@@ -488,33 +445,13 @@ export function Hoy({
   alVerNoticias?: () => void
 }) {
   const p = datos.premarket
-  const signalClass =
-    p.direccion === "alza"
-      ? "signal-alza"
-      : p.direccion === "baja"
-        ? "signal-baja"
-        : "signal-neutral"
-  const frase =
-    p.direccion === "alza"
-      ? "Probablemente SUBA"
-      : p.direccion === "baja"
-        ? "Probablemente BAJE"
-        : "Sin señal clara"
   const mercados = datos.mercados.filter(
     (mercado) => !(datos.activo === "ES=F" && mercado.nombre === "Futuros ES"),
   )
-  const manana = datos.nocturna
-  const ideaManana =
-    manana.direccion === "neutral"
-      ? "Sin señal clara: de noche el modelo no sabe más que una moneda. La señal buena sale a las 9:20 a. m."
-      : "Primera idea para mañana: probablemente " +
-        (manana.direccion === "alza" ? "suba" : "baje") +
-        "."
   const [ahora] = useState(() => Date.now())
   const fechaActual = new Date(ahora)
-  const estadoHoy = estadoSenal(p.fecha, fechaActual)
+  const estadoHoy = estadoSenal(p.fecha, fechaActual, p.momento)
   const finDeSemana = esFinDeSemanaNuevaYork(fechaActual)
-  const animo = animoDelDia(noticias, ahora)
   const noticiasImportantes = noticias
     .filter((noticia) => {
       const publicadaEn = new Date(noticia.publicadaEn).getTime()
@@ -534,25 +471,10 @@ export function Hoy({
     esPrecioEnVivoVisible(datos.enVivo.capturadoEn, new Date(ahora))
       ? datos.enVivo
       : undefined
-  const cierreAnterior = datos.cierreAnterior ?? enVivo?.cierreAnterior
-  const resumen = resumenDelDia({
-    activo: datos.activo,
-    prediccion: p,
-    estadoSenal: estadoHoy,
-    rango: datos.rango,
-    cierreAnterior,
-    animo: animo.inclinacion,
-  })
-  const objetivoFuturo = claveDiaNuevaYork(p.fecha + "T14:00:00Z") > claveDiaNuevaYork(fechaActual)
-  const pregunta =
-    datos.activo === "VOO"
-      ? `¿Cómo abrirá VOO ${objetivoFuturo ? "mañana" : "hoy"}?`
-      : `¿Cómo abrirán los futuros del S&P 500 ${objetivoFuturo ? "mañana" : "hoy"}?`
-  const textoAviso = finDeSemana
-    ? `La bolsa está cerrada hoy. Ves la señal del ${fechaDeSenal(p.fecha).toLowerCase()}.`
-    : estadoHoy === "pendiente"
-      ? `La señal de hoy sale a las 9:20 a. m. de Nueva York (${horaLimaDeLaSenal(fechaActual)} en Lima). Mientras tanto ves la del ${fechaDeSenal(p.fecha).toLowerCase()}.`
-      : `Hoy no salió la señal. Ves la del ${fechaDeSenal(p.fecha).toLowerCase()}.`
+  const textoAviso =
+    estadoHoy === "pendiente"
+      ? `La señal de hoy sale a las 9:20 a. m. de Nueva York (${horaLimaDeLaSenal(fechaActual)} en Lima).`
+      : `Hoy no salió la señal. Ves la información del ${fechaDeSenal(p.fecha).toLowerCase()}.`
 
   return (
     <section aria-labelledby="titulo-hoy">
@@ -560,148 +482,24 @@ export function Hoy({
       <p className="subtle">
         {primeraMayuscula(fechaLarga.format(fechaActual))} · Apertura de las 9:30 a. m. (Nueva York)
       </p>
-      {(estadoHoy !== "al-dia" || finDeSemana) && (
-        <p className={"stale-signal " + (finDeSemana ? "faltante" : estadoHoy)} role="status">
-          {textoAviso}
+      {finDeSemana ? (
+        <p className="stale-signal faltante" role="status">
+          La bolsa está cerrada hoy.
         </p>
-      )}
-      <Card className="summary-card">
-        <CardHeader>
-          <CardTitle>En resumen</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul>
-            {resumen.map((fraseResumen) => (
-              <li key={fraseResumen}>{fraseResumen}</li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-      <Card className={"signal-card " + signalClass}>
-        <svg
-          className="signal-art"
-          viewBox="0 0 320 120"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d={LINEA_DECORATIVA[p.direccion] ?? LINEA_DECORATIVA.neutral} />
-        </svg>
-        <CardHeader>
-          <span className="signal-kicker">
-            {pregunta}{" "}
-            <Ayuda titulo={datos.activo === "VOO" ? "VOO y la apertura" : "futuros y la apertura"}>
-              {datos.activo === "VOO"
-                ? "VOO es un fondo que sigue a las 500 empresas más grandes de EE. UU. (el S&P 500). "
-                : "Los futuros son contratos que se negocian casi todo el día y adelantan hacia dónde irá la bolsa. "}
-              La apertura es el primer precio del día, a las 9:30 a. m. de Nueva York.
-            </Ayuda>
-          </span>
-          <CardTitle className="signal-direction">
-            <span className="signal-arrow" aria-hidden="true">
-              {p.direccion === "alza" ? (
-                <ArrowUpRight size={30} strokeWidth={2.6} />
-              ) : p.direccion === "baja" ? (
-                <ArrowDownRight size={30} strokeWidth={2.6} />
-              ) : (
-                <Minus size={30} strokeWidth={2.6} />
-              )}
-            </span>
-            {frase}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {p.direccion === "neutral" ? (
-            <p className="movement">
-              Sin señal clara: de noche el modelo no sabe más que una moneda. La señal buena sale a
-              las 9:20 a. m.
-            </p>
-          ) : (
-            <>
-              {cierreAnterior !== undefined && (
-                <p className="range-note">
-                  Comparado con el cierre de ayer ({monedaDos.format(cierreAnterior)}).
-                </p>
-              )}
-              <p className="movement">
-                Lo más probable: abrir entre{" "}
-                {cierreAnterior === undefined
-                  ? conSigno(p.rangoBajoPct)
-                  : monedaDos.format(cierreAnterior * (1 + p.rangoBajoPct / 100))}{" "}
-                y{" "}
-                {cierreAnterior === undefined
-                  ? conSigno(p.rangoAltoPct)
-                  : monedaDos.format(cierreAnterior * (1 + p.rangoAltoPct / 100))}
-              </p>
-              <Rango bajo={p.rangoBajoPct} alto={p.rangoAltoPct} cierreAnterior={cierreAnterior} />
-              <p className="range-note">
-                Entre {conSigno(p.rangoBajoPct)} y {conSigno(p.rangoAltoPct)}. En 8 de cada 10 días
-                la apertura quedó dentro de este rango.
-              </p>
-            </>
-          )}
-          <div className="confidence">
-            <Anillo
-              valor={datos.aciertoHistorico}
-              etiqueta={`Acierto histórico ${Math.round(datos.aciertoHistorico * 100)} %`}
-            />
-            <p>
-              Acertó <b>{Math.round(datos.aciertoHistorico * 10)} de cada 10 días</b> en las
-              pruebas.
-            </p>
-          </div>
-          <details className="historical explanation-details">
-            <summary>¿Por qué?</summary>
-            <p className="copy">
-              {explicacion.texto
-                .replace(/futuros ES/g, "futuros del S&P 500")
-                // El acierto ya se muestra arriba: no repetirlo.
-                .replace(
-                  /\s*Históricamente la apertura siguió a los futuros el [\d.,]+ ?% de las veces\./,
-                  "",
-                )}
-            </p>
-            {explicacion.factores.length > 0 && (
-              <div className="details-section">
-                <b>Factores que más pesaron</b>
-                {explicacion.factores.map((factor) => (
-                  <div className="factor" key={factor.nombre}>
-                    <div>
-                      <span>{factor.nombre}</span>
-                      <b className={factor.peso >= 0 ? "positive" : "negative"}>
-                        {factor.peso >= 0 ? "+" : ""}
-                        {numero.format(factor.peso * 100)} pp
-                      </b>
-                    </div>
-                    <Progress
-                      value={Math.abs(factor.peso) * 100}
-                      className={factor.peso < 0 ? "negative-progress" : ""}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-            {explicacion.noticias.length > 0 && (
-              <div className="details-section">
-                <b>Noticias relacionadas</b>
-                {explicacion.noticias.map((noticia) => (
-                  <a className="news" href={noticia.url} key={noticia.titulo}>
-                    <span>
-                      <b>{noticia.titulo}</b>
-                      <small>{noticia.fuente}</small>
-                    </span>
-                    <ExternalLink size={16} />
-                  </a>
-                ))}
-              </div>
-            )}
-          </details>
-          <p className="calculated">
-            {p.generadaEn
-              ? `Calculado a las ${horaNuevaYork(p.generadaEn)} (Nueva York).`
-              : "Hora de cálculo no disponible."}
+      ) : (
+        estadoHoy !== "al-dia" && (
+          <p className={"stale-signal " + estadoHoy} role="status">
+            {textoAviso}
           </p>
-        </CardContent>
-      </Card>
+        )
+      )}
+      <PrediccionesDia
+        datos={datos}
+        explicacion={explicacion}
+        ahora={fechaActual}
+        ayuda={(titulo, contenido) => <Ayuda titulo={titulo}>{contenido}</Ayuda>}
+      />
+      {datos.ultimaSesion && <UltimaSesion sesion={datos.ultimaSesion} />}
       {enVivo && (
         <TarjetaEnVivo datos={enVivo} senal={p} rango={datos.rango} ahora={new Date(ahora)} />
       )}
@@ -787,20 +585,6 @@ export function Hoy({
           </Card>
         </>
       )}
-      <div className="section-heading">
-        <h2>Para mañana</h2>
-      </div>
-      <Card className="neutral-card">
-        <CardContent>
-          <span className="tomorrow-icon" aria-hidden="true">
-            <MoonStar size={18} />
-          </span>
-          <div>
-            <strong>Mañana</strong>
-            <span>{ideaManana}</span>
-          </div>
-        </CardContent>
-      </Card>
       <p className="legal">
         <Info size={15} /> Esto no es asesoría financiera.
       </p>
@@ -878,6 +662,22 @@ export function Resultados({
           )}
         </CardContent>
       </Card>
+      {historial.cierre && (
+        <Card className="results-summary results-close-summary">
+          <CardContent>
+            <div className="results-head">
+              <div>
+                <strong>Cómo cierra</strong>
+                <span className="subtle">
+                  {historial.cierre.evaluados
+                    ? `${historial.cierre.aciertos} de ${historial.cierre.evaluados} días`
+                    : "Aún no hay días evaluados"}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       <h2>Día a día</h2>
       <Card>
         <CardContent>

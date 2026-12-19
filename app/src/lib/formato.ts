@@ -18,9 +18,14 @@ export function primeraMayuscula(texto: string) {
  * - "al-dia": la señal es de hoy, o hoy no es día hábil.
  * - "pendiente": es día hábil, antes de las 9:30 ET, y la de hoy aún no sale (normal).
  * - "faltante": es día hábil, ya pasaron las 9:30 ET y no hay señal de hoy (algo falló).
+ * Una fila "nocturna" de hoy aún no es la señal: cuenta como pendiente o faltante.
  * No conoce los feriados: un feriado se verá como "faltante".
  */
-export function estadoSenal(fechaSenal: string, ahora: Date): "al-dia" | "pendiente" | "faltante" {
+export function estadoSenal(
+  fechaSenal: string,
+  ahora: Date,
+  momento: "nocturna" | "premarket" = "premarket",
+): "al-dia" | "pendiente" | "faltante" {
   const partes = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York",
@@ -36,7 +41,8 @@ export function estadoSenal(fechaSenal: string, ahora: Date): "al-dia" | "pendie
       .map((parte) => [parte.type, parte.value]),
   )
   const hoy = `${partes.year}-${partes.month}-${partes.day}`
-  if (fechaSenal >= hoy || partes.weekday === "Sat" || partes.weekday === "Sun") return "al-dia"
+  const esSenal = fechaSenal > hoy || (fechaSenal === hoy && momento === "premarket")
+  if (esSenal || partes.weekday === "Sat" || partes.weekday === "Sun") return "al-dia"
   const minutos = (Number(partes.hour) % 24) * 60 + Number(partes.minute)
   return minutos < 9 * 60 + 30 ? "pendiente" : "faltante"
 }

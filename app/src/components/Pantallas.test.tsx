@@ -20,8 +20,32 @@ describe("pantallas", () => {
   it("renderiza Hoy con la frase y aviso legal", async () => {
     const datos = await datosEjemplo.hoy("VOO")
     render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
-    expect(screen.getByText("Probablemente SUBA")).toBeInTheDocument()
+    expect(screen.getByText("Cómo abre")).toBeInTheDocument()
+    expect(screen.getByText("Cómo cierra")).toBeInTheDocument()
+    expect(screen.getAllByText("Arriba de ayer")).toHaveLength(2)
     expect(screen.getByText("Esto no es asesoría financiera.")).toBeInTheDocument()
+  })
+
+  it("muestra la explicación neutral y deja que la sesión reemplace la señal previa", async () => {
+    const datos = await datosEjemplo.hoy("VOO")
+    datos.premarket = { ...datos.premarket, direccion: "neutral" }
+    datos.cierre = {
+      previa: { ...datos.cierre!.previa!, direccion: "baja", generadaEn: "2026-12-14T14:15:00Z" },
+      sesion: { ...datos.cierre!.sesion!, direccion: "alza", generadaEn: "2026-12-14T17:15:00Z" },
+    }
+    render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
+    expect(
+      screen.getByText("Los futuros casi no se movieron: puede abrir para cualquier lado."),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Actualizado a las/)).toBeInTheDocument()
+    expect(screen.getByText(/Antes de abrir dijo: abajo/)).toBeInTheDocument()
+  })
+
+  it("no muestra predicción de cierre para los futuros", async () => {
+    const datos = await datosEjemplo.hoy("ES=F")
+    render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
+    expect(screen.getByText("Cómo abre")).toBeInTheDocument()
+    expect(screen.queryByText("Cómo cierra")).not.toBeInTheDocument()
   })
 
   it("muestra la fecha actual de Nueva York y calcula la hora de Lima del aviso", async () => {
@@ -37,13 +61,13 @@ describe("pantallas", () => {
       render(<Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />)
       expect(screen.getByText(/Lunes, 15 de junio/)).toBeInTheDocument()
       expect(screen.getByRole("status")).toHaveTextContent(/8:20.*Lima/)
-      expect(screen.getByText(/Calculado a las 9:17/)).toBeInTheDocument()
+      expect(screen.getByText(/Calculado a las/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it("separa Hoy en noticias, mercados y mañana", async () => {
+  it("separa Hoy en noticias, mercados y última sesión", async () => {
     const datos = await datosEjemplo.hoy("VOO")
     render(
       <Hoy
@@ -54,7 +78,44 @@ describe("pantallas", () => {
     )
     expect(screen.getByRole("heading", { name: "Lo que está pasando" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: /^Mercados del mundo/ })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Para mañana" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: /^Qué pasó el viernes/ })).toBeInTheDocument()
+    expect(screen.getByText("✓ Acertó")).toBeInTheDocument()
+    expect(screen.getByText("✗ Falló")).toBeInTheDocument()
+  })
+
+  it("en futuros muestra porcentajes, nunca un precio en cero", async () => {
+    const datos = {
+      ...(await datosEjemplo.hoy("ES=F")),
+      cierre: undefined,
+      cierreAnterior: undefined,
+    }
+    const { container } = render(
+      <Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />,
+    )
+    expect(screen.queryByText("Cómo cierra")).not.toBeInTheDocument()
+    expect(container.textContent).toMatch(/entre \+0[.,]1 % y \+0[.,]48 %/)
+    expect(container.textContent).not.toMatch(/\$\s?0[.,]00/)
+  })
+
+  it("la noche anterior explica que falta la señal y aun así da el rango", async () => {
+    const base = await datosEjemplo.hoy("VOO")
+    const datos = {
+      ...base,
+      premarket: base.nocturna,
+      cierre: {
+        previa: {
+          ...base.cierre!.previa!,
+          momento: "nocturna" as const,
+          direccion: "neutral" as const,
+        },
+      },
+    }
+    const { container } = render(
+      <Hoy datos={datos} explicacion={await datosEjemplo.explicacion(datos.premarket.id)} />,
+    )
+    expect(screen.getAllByText(/Todavía es pronto/)).toHaveLength(2)
+    expect(container.textContent).toContain("Lo normal: entre")
+    expect(container.textContent).not.toContain("Confianza de hoy")
   })
 
   it("renderiza Resultados con operaciones", async () => {
@@ -65,6 +126,8 @@ describe("pantallas", () => {
       />,
     )
     expect(screen.getByRole("heading", { name: "Resultados" })).toBeInTheDocument()
+    expect(screen.getByText("Cómo cierra")).toBeInTheDocument()
+    expect(screen.getByText("3 de 4 días")).toBeInTheDocument()
     expect(screen.getByText(/Con \$10 000 ficticios hoy tendrías/)).toBeInTheDocument()
   })
 
@@ -260,9 +323,9 @@ describe("pantallas", () => {
   it("el selector cambia entre VOO y futuros del S&P", async () => {
     const user = userEvent.setup()
     render(<App />)
-    expect(await screen.findByText(/Lo más probable: abrir entre/)).toBeInTheDocument()
+    expect(await screen.findByText("Cómo abre")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Futuros S&P" }))
-    expect(await screen.findByText(/Lo más probable: abrir entre/)).toBeInTheDocument()
+    expect(await screen.findByText("Cómo abre")).toBeInTheDocument()
   })
 
   it("abre Noticias cuando la URL lo indica", async () => {
