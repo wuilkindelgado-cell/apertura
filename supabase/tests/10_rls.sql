@@ -235,6 +235,8 @@ begin
   perform count(*) from public.cartera_simulada;
   perform count(*) from public.v_cartera_evolucion;
   perform count(*) from public.prediccion_rango;
+  perform count(*) from public.prediccion_cierre;
+  perform count(*) from public.v_acierto_cierre;
 
   -- Datos personales: cerrados.
   begin

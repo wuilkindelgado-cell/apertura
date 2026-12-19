@@ -51,12 +51,14 @@ def test_calendario_bursatil_y_ventanas_con_horario_de_verano() -> None:
 
 
 def test_reglas_productivas_y_unidades() -> None:
-    assert regla_premarket(0.0042, 0.85) == ("alza", 0.85, "media")
-    assert regla_premarket(-0.0042, 0.85) == ("baja", pytest.approx(0.15), "media")
-    assert regla_premarket(0.0, 0.85) == ("neutral", 0.5, "media")
+    assert regla_premarket(0.0042) == ("alza", pytest.approx(0.99), "alta")
+    assert regla_premarket(-0.0042)[0] == "baja"
+    # Un movimiento casi nulo no es una señal, aunque tenga signo.
+    assert regla_premarket(0.0)[0] == "neutral"
+    assert regla_premarket(-0.0001)[0] == "neutral"
     assert regla_nocturna(0.57) == ("neutral", 0.57, "baja")
     with pytest.raises(RuntimeError, match="Faltan datos de ES"):
-        regla_premarket(float("nan"), 0.85)
+        regla_premarket(float("nan"))
 
 
 @pytest.mark.integracion

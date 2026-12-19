@@ -292,3 +292,34 @@ fecha: 2026-12-14
 - **Decisión:** guardar hasta diez alertas de VOO por `dispositivo_push`: precio bajo, alto, llegada al límite de compra y movimiento porcentual. La app solo usa RPC `security definer` con el endpoint actual; la tabla queda sin acceso directo para `anon` ni `authenticated`. `pg_cron` lanza `alertas.yml` cada 10 minutos entre 13:00 y 20:59 UTC de lunes a viernes; el pipeline decide con el calendario NYSE y el horario ET si la sesión está abierta. Bajo y alto se desactivan tras el primer aviso; compra y movimiento se limitan a uno por día ET.
 - **Por qué:** conserva el modelo sin cuentas, evita exponer endpoints push y cuesta $0. El intervalo acota tanto el uso de Actions como el retraso del aviso sin necesitar un servidor persistente.
 - **Alternativas descartadas:** sondeo desde el celular (no funciona si la app está cerrada); una Edge Function con cron (añade infraestructura); alertas repetidas cada diez minutos (ruidosas).
+
+## ADR-030: Dos predicciones (apertura y cierre) y confianza según el tamaño del movimiento
+
+- **Fecha:** 2026-12-19 · **Estado:** aceptada
+- **Contexto:** la app solo decía cómo abre VOO y mostraba siempre ~92 % de confianza, aunque los futuros casi no se
+  hubieran movido. ADR-026 descartó predecir el cierre *frente al precio del momento* (≈ azar). Aquí la pregunta es
+  otra: ¿cierra por encima del cierre de **ayer**? Lo que VOO ya lleva ganado o perdido sí informa sobre eso.
+- **Medición** (`python -m apertura.modelo.cierre medir`, *walk-forward* mensual, señal solo con confianza ≥ 60 %):
+
+  | Momento | Días | Con señal | Acierto con señal (IC 95 %) | Siempre sube, mismos días |
+  |---|---|---|---|---|
+  | 9:00 con futuros ES | 321 | 71 % | 74,7 % (68,7–79,9) | 55,5 % |
+  | Control: hueco de SPY, 2001–2026 | 6530 | 69 % | 75,0 % (73,7–76,3) | 56,0 % |
+  | 10:30 | 472 | 78 % | 83,2 % (79,0–86,6) | 57,1 % |
+  | 12:30 | 471 | 88 % | 88,7 % (85,3–91,4) | 56,4 % |
+  | 15:30 | 468 | 92 % | 94,4 % (91,8–96,2) | 55,1 % |
+
+  Sin señal (confianza < 60 %) el acierto a las 9:00 fue 53,3 %: una moneda. El rango del 80 % cubrió entre 81 % y 86 %.
+  Apertura (321 días): con confianza < 60 % acertó 53 %; con ≥ 95 %, 98,5 %. El error de Brier baja de 0,069 a 0,061.
+- **Decisión:** tabla `prediccion_cierre` (nocturna sin dirección, premarket, y sesión cada 10 minutos). Es una regresión
+  logística sobre `variación actual / movimiento típico (HAR + VIX)` con coeficientes por hora en
+  `modelo/cierre.json`. La apertura usa otra logística sobre el movimiento de ES. Bajo 60 % no se da dirección.
+  El acierto en vivo del cierre (`v_acierto_cierre`) solo cuenta el pronóstico hecho antes de abrir.
+- **Cambio de contrato:** `ES=F` salta de contrato cerca del tercer viernes de marzo, junio, septiembre y diciembre e
+  inventa un ~0,9 %. En esa ventana, si ES y VOO premarket difieren más de 0,4 puntos, se usa VOO
+  (`apertura/vencimiento.py`). Son pocos casos (9 días en 2,4 años): corrige un error de datos, no mejora la estadística.
+- **Alternativas descartadas:** LightGBM para el cierre (ADR-026: sin ventaja y más difícil de explicar); coeficientes de
+  SPY desde 2000 (exageraban la confianza al aplicarse a ES: 88 % anunciado, 83 % real).
+- **Límites:** casi toda la ventaja viene del movimiento ya ocurrido, no de anticipar lo que pasa después de abrir. El
+  umbral de 60 % se eligió viendo los datos de ES; el control de 26 años lo respalda. Los coeficientes no se reentrenan
+  solos: hay que volver a ejecutar `medir`.
