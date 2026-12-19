@@ -8,6 +8,7 @@ export const clienteSupabase: SupabaseClient | undefined =
 
 export type Activo = "VOO" | "ES=F"
 export type Momento = "nocturna" | "premarket"
+export type MomentoCierre = Momento | "sesion"
 
 /** Tipos normalizados de las tablas prediccion, resultado, v_acierto y relacionadas. */
 export interface Prediccion {
@@ -47,6 +48,32 @@ export interface PrecioEnVivo {
   aperturaHoy?: number
 }
 
+/** Pronóstico de cómo termina VOO el día frente al cierre anterior. */
+export interface PrediccionCierre {
+  fecha: string
+  momento: MomentoCierre
+  generadaEn: string
+  cierreAnterior: number
+  probAlza: number
+  direccion: "alza" | "baja" | "neutral"
+  aciertoBacktest: number
+  variacionActualPct: number
+  variacionEsperadaPct: number
+  rangoBajoPct: number
+  rangoAltoPct: number
+}
+
+/** Lo que pasó en la última sesión terminada, junto a lo que se dijo antes de abrir. */
+export interface UltimaSesionDatos {
+  fecha: string
+  apertura: { realPct: number; direccion: "alza" | "baja" | "neutral"; acerto: boolean | null }
+  cierre?: {
+    realPct: number
+    direccion?: "alza" | "baja" | "neutral"
+    acerto: boolean | null
+  }
+}
+
 export interface HoyDatos {
   activo: Activo
   premarket: Prediccion
@@ -55,6 +82,8 @@ export interface HoyDatos {
   aciertoHistorico: number
   rango?: RangoDia
   cierreAnterior?: number
+  cierre?: { previa?: PrediccionCierre; sesion?: PrediccionCierre }
+  ultimaSesion?: UltimaSesionDatos
   enVivo?: PrecioEnVivo
   mercados: Array<{ nombre: string; valor: string; variacion: number }>
 }
@@ -75,6 +104,7 @@ export interface HistorialDatos {
     acerto: boolean | null
     dentroRango: boolean
   }>
+  cierre?: { dias: number; aciertos: number; evaluados: number }
 }
 
 export interface EventoEconomico {
@@ -197,6 +227,37 @@ export const datosEjemplo: FuenteDatos = {
       aciertoHistorico: 0.85,
       rango: activo === "VOO" ? rangoEjemplo : undefined,
       cierreAnterior: activo === "VOO" ? 609.61 : undefined,
+      cierre:
+        activo === "VOO"
+          ? {
+              previa: {
+                fecha,
+                momento: "premarket",
+                generadaEn: "2026-12-14T14:15:00Z",
+                cierreAnterior: 609.61,
+                probAlza: 0.74,
+                direccion: "alza",
+                aciertoBacktest: 0.75,
+                variacionActualPct: 0.31,
+                variacionEsperadaPct: 0.66,
+                rangoBajoPct: 0.12,
+                rangoAltoPct: 0.94,
+              },
+              sesion: {
+                fecha,
+                momento: "sesion",
+                generadaEn: new Date(Date.now() - 8 * 60_000).toISOString(),
+                cierreAnterior: 609.61,
+                probAlza: 0.74,
+                direccion: "alza",
+                aciertoBacktest: 0.75,
+                variacionActualPct: 0.54,
+                variacionEsperadaPct: 0.66,
+                rangoBajoPct: 0.2,
+                rangoAltoPct: 0.98,
+              },
+            }
+          : undefined,
       enVivo:
         activo === "VOO"
           ? {
@@ -206,6 +267,11 @@ export const datosEjemplo: FuenteDatos = {
               aperturaHoy: 612.4,
             }
           : undefined,
+      ultimaSesion: {
+        fecha: "2026-12-11",
+        apertura: { realPct: 0.34, direccion: "alza", acerto: true },
+        cierre: { realPct: -0.21, direccion: "alza", acerto: false },
+      },
       mercados: [
         { nombre: "Futuros ES", valor: "6,120.25", variacion: 0.31 },
         { nombre: "Euro Stoxx 50", valor: "5,154", variacion: 0.22 },
@@ -282,6 +348,7 @@ export const datosEjemplo: FuenteDatos = {
           dentroRango: true,
         },
       ],
+      cierre: { dias: 4, aciertos: 3, evaluados: 4 },
     }
   },
   async calendario(rango) {
@@ -452,6 +519,24 @@ function aPrediccion(fila: Fila): Prediccion {
     rangoAltoPct: numero(fila.rango_alto_pct),
     explicacion: String(fila.explicacion ?? "Sin explicación disponible."),
     generadaEn: fila.generada_en ? String(fila.generada_en) : undefined,
+  }
+}
+
+function aPrediccionCierre(fila: Fila): PrediccionCierre {
+  const momento: MomentoCierre =
+    fila.momento === "sesion" ? "sesion" : fila.momento === "nocturna" ? "nocturna" : "premarket"
+  return {
+    fecha: String(fila.fecha_objetivo),
+    momento,
+    generadaEn: String(fila.generada_en),
+    cierreAnterior: numero(fila.cierre_anterior),
+    probAlza: numero(fila.prob_alza),
+    direccion: fila.direccion === "baja" || fila.direccion === "neutral" ? fila.direccion : "alza",
+    aciertoBacktest: numero(fila.acierto_backtest),
+    variacionActualPct: numero(fila.variacion_actual_pct),
+    variacionEsperadaPct: numero(fila.variacion_esperada_pct),
+    rangoBajoPct: numero(fila.rango_bajo_pct),
+    rangoAltoPct: numero(fila.rango_alto_pct),
   }
 }
 
@@ -673,14 +758,101 @@ export function datosSupabase(
         hoy?.apertura === null || hoy?.apertura === undefined ? undefined : numero(hoy.apertura),
     }
   }
+  /** Complementa la pantalla: si algo falla, simplemente no se muestra. */
+  const obtenerUltimaSesion = async (activo: Activo): Promise<UltimaSesionDatos | undefined> => {
+    try {
+      const { data, error } = await supabase
+        .from("v_acierto")
+        .select("fecha, direccion, variacion_pct, acerto, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", activo)
+        .eq("momento", "premarket")
+        .order("fecha", { ascending: false })
+        .limit(1)
+      const abrio = ((data ?? []) as unknown as Fila[])[0]
+      if (error || !abrio) return undefined
+      const fechaSesion = String(abrio.fecha)
+      const aDireccion = (valor: unknown) =>
+        valor === "alza" || valor === "baja" ? valor : ("neutral" as const)
+      const salida: UltimaSesionDatos = {
+        fecha: fechaSesion,
+        apertura: {
+          realPct: numero(abrio.variacion_pct),
+          direccion: aDireccion(abrio.direccion),
+          acerto: typeof abrio.acerto === "boolean" ? abrio.acerto : null,
+        },
+      }
+      if (activo !== "VOO") return salida
+      const [evaluado, precios] = await Promise.all([
+        supabase
+          .from("v_acierto_cierre")
+          .select("direccion, variacion_pct, acerto, serie:serie_id!inner(codigo)")
+          .eq("serie.codigo", "VOO")
+          .eq("fecha", fechaSesion)
+          .limit(1),
+        supabase
+          .from("precio_diario")
+          .select("fecha, cierre, serie:serie_id!inner(codigo)")
+          .eq("serie.codigo", "VOO")
+          .lte("fecha", fechaSesion)
+          .order("fecha", { ascending: false })
+          .limit(2),
+      ])
+      const cerro = ((evaluado.data ?? []) as unknown as Fila[])[0]
+      const [dia, anterior] = (precios.data ?? []) as unknown as Fila[]
+      if (cerro) {
+        salida.cierre = {
+          realPct: numero(cerro.variacion_pct),
+          direccion: aDireccion(cerro.direccion),
+          acerto: typeof cerro.acerto === "boolean" ? cerro.acerto : null,
+        }
+      } else if (dia && anterior && String(dia.fecha) === fechaSesion && numero(anterior.cierre)) {
+        // Días anteriores a la predicción de cierre: solo se muestra lo que pasó.
+        salida.cierre = {
+          realPct: (numero(dia.cierre) / numero(anterior.cierre) - 1) * 100,
+          acerto: null,
+        }
+      }
+      return salida
+    } catch {
+      return undefined
+    }
+  }
+  // La migración puede aún no estar aplicada: esta mejora nunca debe impedir mostrar Hoy.
+  const obtenerCierre = async (fechaObjetivo: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("prediccion_cierre")
+        .select("*, serie:serie_id!inner(codigo)")
+        .eq("serie.codigo", "VOO")
+        .eq("fecha_objetivo", fechaObjetivo)
+        .in("momento", ["nocturna", "premarket", "sesion"])
+      if (error) return undefined
+      const filas = (data ?? []) as unknown as Fila[]
+      const previa =
+        filas.find((fila) => fila.momento === "premarket") ??
+        filas.find((fila) => fila.momento === "nocturna")
+      const sesion = filas.find((fila) => fila.momento === "sesion")
+      if (!previa && !sesion) return undefined
+      return {
+        previa: previa ? aPrediccionCierre(previa) : undefined,
+        sesion: sesion ? aPrediccionCierre(sesion) : undefined,
+      }
+    } catch {
+      return undefined
+    }
+  }
   return {
     async hoy(activo) {
       const [preFila, nocheFila] = await Promise.all([
         obtenerPrediccion(activo, "premarket"),
         obtenerPrediccion(activo, "nocturna"),
       ])
-      const senal = preFila ?? nocheFila
-      const [mercados, rango, enVivo, cierreAnterior] = await Promise.all([
+      // Terminada la sesión ya existe la fila nocturna del día siguiente: esa es la que interesa.
+      const haySesionNueva =
+        !!nocheFila &&
+        (!preFila || String(nocheFila.fecha_objetivo) > String(preFila.fecha_objetivo))
+      const senal = haySesionNueva ? nocheFila : preFila
+      const [mercados, rango, enVivo, cierreAnterior, cierre, ultimaSesion] = await Promise.all([
         obtenerMercados(preFila),
         activo === "VOO" && senal
           ? obtenerRango(String(senal.fecha_objetivo))
@@ -689,15 +861,21 @@ export function datosSupabase(
         activo === "VOO" && senal
           ? obtenerCierreAnterior(String(senal.fecha_objetivo))
           : Promise.resolve(undefined),
+        activo === "VOO" && senal
+          ? obtenerCierre(String(senal.fecha_objetivo))
+          : Promise.resolve(undefined),
+        obtenerUltimaSesion(activo),
       ])
       return {
         activo,
-        premarket: aPrediccion(preFila ?? nocheFila ?? {}),
+        premarket: aPrediccion(senal ?? {}),
         nocturna: aPrediccion(nocheFila ?? preFila ?? {}),
         metodo: "Señal: futuros ES (variación nocturna)",
         aciertoHistorico: aciertoBacktest(preFila ?? nocheFila),
         rango,
         cierreAnterior,
+        cierre,
+        ultimaSesion,
         enVivo,
         mercados,
       }
@@ -718,7 +896,7 @@ export function datosSupabase(
       }
     },
     async historial(activo) {
-      const [historial, modelos] = await Promise.all([
+      const [historial, modelos, cierre] = await Promise.all([
         supabase
           .from("v_acierto")
           .select("*, serie:serie_id!inner(codigo)")
@@ -732,15 +910,39 @@ export function datosSupabase(
           .eq("serie.codigo", activo)
           .order("fecha_objetivo", { ascending: false })
           .limit(4),
+        activo === "VOO"
+          ? (async () => {
+              try {
+                return await supabase
+                  .from("v_acierto_cierre")
+                  .select("fecha, acerto, serie:serie_id!inner(codigo)")
+                  .eq("serie.codigo", "VOO")
+                  .order("fecha", { ascending: false })
+                  .limit(2000)
+              } catch {
+                return { data: null, error: true }
+              }
+            })()
+          : Promise.resolve({ data: null, error: null }),
       ])
       if (historial.error) throw historial.error
       if (modelos.error) throw modelos.error
       const filas = (modelos.data ?? []) as unknown as Fila[]
-      return resumirHistorial(
+      const resultado = resumirHistorial(
         (historial.data ?? []) as unknown as Fila[],
         aciertoBacktest(filas.find((f) => f.momento === "premarket")),
         aciertoBacktest(filas.find((f) => f.momento === "nocturna")),
       )
+      // La vista también es opcional durante el despliegue de la migración.
+      if (!cierre.error && activo === "VOO") {
+        const diasCierre = (cierre.data ?? []) as unknown as Fila[]
+        resultado.cierre = {
+          dias: diasCierre.length,
+          aciertos: diasCierre.filter((fila) => fila.acerto === true).length,
+          evaluados: diasCierre.filter((fila) => fila.acerto !== null).length,
+        }
+      }
+      return resultado
     },
     async calendario(rango) {
       // "hoy" = próximos 3 días; "semana" = próximos 7 días.
