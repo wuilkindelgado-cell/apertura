@@ -20,6 +20,7 @@ import {
   Noticias,
   Resultados,
 } from "@/components/Pantallas"
+import { guardarEnCache, leerDeCache } from "@/lib/cache"
 import {
   esModoDemo,
   fuenteDatos,
@@ -37,6 +38,12 @@ import "./App.css"
 import "./identidad.css"
 
 type Pagina = "hoy" | "noticias" | "resultados" | "agenda" | "ajustes"
+interface Carga {
+  vista: string
+  datos?: unknown
+  actualizadoEn?: number
+  error?: string
+}
 type DatosHoy = { hoy: HoyDatos; explicacion: ExplicacionDatos; noticias: NoticiaDatos[] }
 type DatosResultados = { historial: HistorialDatos; simulacion: SimulacionDatos }
 type DatosAjustes = { ajustes: AjustesDatos; estado: EstadoPipeline }
@@ -52,6 +59,8 @@ const navegacion: Array<{
   { id: "agenda", etiqueta: "Agenda", icono: IconoCalendario },
   { id: "ajustes", etiqueta: "Ajustes", icono: IconoAjustes },
 ]
+
+const horaLocal = new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit" })
 
 function ActualizacionPwa() {
   const {
@@ -81,8 +90,13 @@ function App() {
   const [activo, setActivo] = useState<Activo>("VOO")
   const [rango, setRango] = useState<"hoy" | "semana">("hoy")
   const [recargaHoy, setRecargaHoy] = useState(0)
-  const clave = [pagina, activo, rango, recargaHoy].join("|")
-  const [carga, setCarga] = useState<{ clave: string; datos?: unknown; error?: string }>()
+  const vista =
+    pagina === "hoy" || pagina === "resultados"
+      ? `${pagina}|${activo}`
+      : pagina === "agenda"
+        ? `${pagina}|${rango}`
+        : pagina
+  const [carga, setCarga] = useState<Carga>()
 
   useEffect(() => {
     if (pagina !== "hoy") return
@@ -122,24 +136,34 @@ function App() {
     }
     cargar()
       .then((datos) => {
-        if (vigente) setCarga({ clave, datos })
+        // Los ajustes se editan en pantalla: guardarlos mostraría valores viejos al volver.
+        if (pagina !== "ajustes") guardarEnCache(vista, datos)
+        if (pagina === "hoy") guardarEnCache("noticias", (datos as DatosHoy).noticias)
+        if (vigente) setCarga({ vista, datos, actualizadoEn: Date.now() })
       })
       .catch((cause: unknown) => {
         if (vigente)
           setCarga({
-            clave,
+            vista,
             error: cause instanceof Error ? cause.message : "Error inesperado",
           })
       })
     return () => {
       vigente = false
     }
-  }, [clave, pagina, activo, rango])
+  }, [vista, pagina, activo, rango, recargaHoy])
 
-  const cargando = carga?.clave !== clave
-  const datos = cargando ? undefined : carga?.datos
-  const error = cargando ? "" : (carga?.error ?? "")
-  const setError = (mensaje: string) => setCarga({ clave, datos, error: mensaje })
+  // Mientras llega la respuesta (o si falla), se ve lo último que se guardó de esta pantalla.
+  const actual = carga?.vista === vista ? carga : undefined
+  const guardado = actual?.datos === undefined ? leerDeCache(vista) : undefined
+  const datos = actual?.datos ?? guardado?.datos
+  const error = datos === undefined ? (actual?.error ?? "") : ""
+  const cargando = datos === undefined && !error
+  const aviso =
+    guardado && (actual?.error || guardado.antiguo)
+      ? `${actual?.error ? "No se pudo actualizar." : "Actualizando…"} Datos de las ${horaLocal.format(guardado.guardadoEn)}.`
+      : ""
+  const setError = (mensaje: string) => setCarga({ vista, error: mensaje })
   const guardarAvisos = async (avisos: AjustesDatos["avisos"]) => {
     try {
       await fuenteDatos.guardarAjustes?.(avisos)
@@ -158,11 +182,14 @@ function App() {
         datos={pantalla.hoy}
         explicacion={pantalla.explicacion}
         noticias={pantalla.noticias}
+        actualizadoEn={actual?.actualizadoEn}
         alVerNoticias={() => setPagina("noticias")}
       />
     )
   } else if (!cargando && pagina === "noticias") {
-    contenido = <Noticias noticias={datos as NoticiaDatos[]} />
+    contenido = (
+      <Noticias noticias={datos as NoticiaDatos[]} actualizadoEn={actual?.actualizadoEn} />
+    )
   } else if (!cargando && pagina === "resultados") {
     const pantalla = datos as DatosResultados
     contenido = <Resultados historial={pantalla.historial} simulacion={pantalla.simulacion} />
@@ -210,7 +237,12 @@ function App() {
         {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
       </header>
       <main id="inicio" className="content">
-        <ErrorPantalla key={clave}>{contenido}</ErrorPantalla>
+        {aviso && (
+          <p className="stale-signal pendiente" role="status">
+            {aviso}
+          </p>
+        )}
+        <ErrorPantalla key={vista}>{contenido}</ErrorPantalla>
       </main>
       <nav className="bottom-nav" aria-label="Navegación principal">
         {navegacion.map(({ id, etiqueta, icono: Icono }) => (

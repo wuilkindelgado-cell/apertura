@@ -2,12 +2,34 @@ import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { VitePWA } from "vite-plugin-pwa"
-import { defineConfig } from "vite"
+import { defineConfig, loadEnv, type Plugin } from "vite"
+
+/** Abre la conexión con la base de datos mientras todavía se descarga el código. */
+function preconectar(): Plugin {
+  let url = ""
+  return {
+    name: "preconectar-supabase",
+    configResolved(config) {
+      url = loadEnv(config.mode, config.envDir || config.root, "VITE_").VITE_SUPABASE_URL ?? ""
+    },
+    transformIndexHtml: () =>
+      url
+        ? [
+            {
+              tag: "link",
+              attrs: { rel: "preconnect", href: new URL(url).origin, crossorigin: "" },
+              injectTo: "head-prepend" as const,
+            },
+          ]
+        : [],
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    preconectar(),
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",

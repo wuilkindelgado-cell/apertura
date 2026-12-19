@@ -649,6 +649,7 @@ export function datosSupabase(
   cliente: SupabaseClient = clienteSupabase ?? createClient(url, key),
 ): FuenteDatos {
   const supabase = cliente
+  const predicciones = new Map<number, Fila>()
   const obtenerPrediccion = async (activo: Activo, momento: Momento) => {
     const { data, error } = await supabase
       .from("prediccion")
@@ -659,7 +660,9 @@ export function datosSupabase(
       .limit(1)
       .maybeSingle()
     if (error) throw error
-    return data as unknown as Fila | null
+    const fila = data as unknown as Fila | null
+    if (fila) predicciones.set(numero(fila.id), fila)
+    return fila
   }
   const obtenerMercados = async (premarket: Fila | null) => {
     const [precios, bono, puntual] = await Promise.all([
@@ -843,10 +846,13 @@ export function datosSupabase(
   }
   return {
     async hoy(activo) {
-      const [preFila, nocheFila] = await Promise.all([
+      const prediccionesEnCurso = Promise.all([
         obtenerPrediccion(activo, "premarket"),
         obtenerPrediccion(activo, "nocturna"),
       ])
+      // No depende de la predicción: sale en paralelo con la primera ronda.
+      const ultimaSesionEnCurso = obtenerUltimaSesion(activo)
+      const [preFila, nocheFila] = await prediccionesEnCurso
       // Terminada la sesión ya existe la fila nocturna del día siguiente: esa es la que interesa.
       const haySesionNueva =
         !!nocheFila &&
@@ -864,7 +870,7 @@ export function datosSupabase(
         activo === "VOO" && senal
           ? obtenerCierre(String(senal.fecha_objetivo))
           : Promise.resolve(undefined),
-        obtenerUltimaSesion(activo),
+        ultimaSesionEnCurso,
       ])
       return {
         activo,
@@ -881,13 +887,17 @@ export function datosSupabase(
       }
     },
     async explicacion(prediccionId) {
-      const { data, error } = await supabase
-        .from("prediccion")
-        .select("explicacion, factores, prediccion_noticia(noticia(titulo, url, fuente(nombre)))")
-        .eq("id", prediccionId)
-        .single()
-      if (error) throw error
-      const fila = data as unknown as Fila
+      // La fila ya llegó completa al cargar Hoy: pedirla otra vez añadía una espera más.
+      let fila = predicciones.get(prediccionId)
+      if (!fila) {
+        const { data, error } = await supabase
+          .from("prediccion")
+          .select("explicacion, factores")
+          .eq("id", prediccionId)
+          .single()
+        if (error) throw error
+        fila = data as unknown as Fila
+      }
       const factores = Array.isArray(fila.factores) ? (fila.factores as Array<Fila>) : []
       return {
         texto: String(fila.explicacion ?? "Sin explicación disponible."),

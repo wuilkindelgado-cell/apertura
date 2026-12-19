@@ -323,3 +323,16 @@ fecha: 2026-12-14
 - **Límites:** casi toda la ventaja viene del movimiento ya ocurrido, no de anticipar lo que pasa después de abrir. El
   umbral de 60 % se eligió viendo los datos de ES; el control de 26 años lo respalda. Los coeficientes no se reentrenan
   solos: hay que volver a ejecutar `medir`.
+
+## ADR-031: Mostrar primero los últimos datos guardados y actualizar detrás
+
+- **Fecha:** 2026-12-19 · **Estado:** aceptada
+- **Contexto:** Hoy tardaba 2,8 s en PC y 10 s en un celular con 4G lento (primera visita), y cada cambio de pestaña o
+  refresco de 2 minutos volvía a la pantalla de carga.
+- **Decisión:** `app/src/lib/cache.ts` guarda la última respuesta de cada pantalla (memoria y `localStorage`, máximo
+  24 h, separada por versión de la app). Se muestra al instante y se sustituye al llegar la nueva. Con más de 5 minutos, o si falla la
+  red, se indica la hora de los datos. El gráfico de Resultados se descarga aparte, Hoy pasa de cuatro rondas de
+  consultas a dos y la conexión con Supabase se abre antes.
+- **Alternativas descartadas:** TanStack Query (una dependencia más para cinco pantallas); una RPC única (ahorraría una
+  ronda, pero duplicaría en SQL la lógica de la app).
+- **Consecuencias:** durante un instante pueden verse datos anteriores, siempre con su hora si son viejos.

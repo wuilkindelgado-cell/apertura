@@ -12,7 +12,8 @@ import {
   Resultados,
   sinEtiqueta,
 } from "./Pantallas"
-import { datosEjemplo } from "@/lib/datos"
+import { vaciarCache } from "@/lib/cache"
+import { datosEjemplo, fuenteDatos } from "@/lib/datos"
 import { formatoHoras } from "@/lib/formato"
 import App from "@/App"
 
@@ -326,6 +327,21 @@ describe("pantallas", () => {
     expect(await screen.findByText("Cómo abre")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Futuros S&P" }))
     expect(await screen.findByText("Cómo abre")).toBeInTheDocument()
+  })
+
+  it("al volver a una pantalla la muestra al instante y sin conexión conserva lo guardado", async () => {
+    vaciarCache()
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText("Cómo abre")
+    await user.click(screen.getByRole("button", { name: "Agenda" }))
+    const fallo = vi.spyOn(fuenteDatos, "hoy").mockRejectedValue(new Error("sin red"))
+    await user.click(screen.getByRole("button", { name: "Hoy" }))
+    expect(screen.getByText("Cómo abre")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Cargando")).not.toBeInTheDocument()
+    expect(await screen.findByText(/No se pudo actualizar\. Datos de las/)).toBeInTheDocument()
+    expect(screen.getByText("Cómo abre")).toBeInTheDocument()
+    fallo.mockRestore()
   })
 
   it("abre Noticias cuando la URL lo indica", async () => {

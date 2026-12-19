@@ -1,15 +1,5 @@
 import { Popover } from "radix-ui"
-import { useEffect, useState } from "react"
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+import { lazy, Suspense, useEffect, useState } from "react"
 import {
   AlertTriangle,
   ExternalLink,
@@ -56,6 +46,9 @@ import {
   type TipoAlerta,
 } from "@/lib/alertas"
 
+// El gráfico pesa tanto como el resto de la app: se descarga solo al abrir Resultados.
+const GraficoSimulacion = lazy(() => import("@/components/GraficoSimulacion"))
+
 const porcentaje = new Intl.NumberFormat("es-PE", { style: "percent", maximumFractionDigits: 1 })
 const numero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 })
 const moneda = new Intl.NumberFormat("es-PE", {
@@ -63,11 +56,6 @@ const moneda = new Intl.NumberFormat("es-PE", {
   currency: "USD",
   maximumFractionDigits: 0,
 })
-const numeroCompacto = new Intl.NumberFormat("es-PE", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-})
-const monedaCompacta = { format: (valor: number) => "$" + numeroCompacto.format(valor) }
 const monedaDos = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "USD",
@@ -438,17 +426,21 @@ export function Hoy({
   explicacion,
   noticias = [],
   alVerNoticias,
+  actualizadoEn,
 }: {
   datos: HoyDatos
   explicacion: ExplicacionDatos
   noticias?: NoticiaDatos[]
   alVerNoticias?: () => void
+  /** Momento de la última carga: mantiene al día los textos que dependen de la hora. */
+  actualizadoEn?: number
 }) {
   const p = datos.premarket
   const mercados = datos.mercados.filter(
     (mercado) => !(datos.activo === "ES=F" && mercado.nombre === "Futuros ES"),
   )
-  const [ahora] = useState(() => Date.now())
+  const [abiertoEn] = useState(() => Date.now())
+  const ahora = actualizadoEn ?? abiertoEn
   const fechaActual = new Date(ahora)
   const estadoHoy = estadoSenal(p.fecha, fechaActual, p.momento)
   const finDeSemana = esFinDeSemanaNuevaYork(fechaActual)
@@ -734,61 +726,9 @@ export function Resultados({
                   role="img"
                   aria-label="Gráfico de evolución de la simulación"
                 >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={simulacion.evolucion}>
-                      <defs>
-                        <linearGradient id="carteraGradient" x1="0" x2="0" y1="0" y2="1">
-                          <stop offset="0%" stopColor="#34c759" stopOpacity={0.35} />
-                          <stop offset="100%" stopColor="#34c759" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="mantenerGradient" x1="0" x2="0" y1="0" y2="1">
-                          <stop offset="0%" stopColor="#8e8e93" stopOpacity={0.12} />
-                          <stop offset="100%" stopColor="#8e8e93" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid vertical={false} stroke="rgba(128,128,128,.2)" />
-                      <XAxis
-                        dataKey="fecha"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: "#8e8e93", fontSize: 11 }}
-                      />
-                      <YAxis
-                        domain={([minimo, maximo]) => [
-                          Number(minimo) * 0.99,
-                          Number(maximo) * 1.01,
-                        ]}
-                        width={52}
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: "#8e8e93", fontSize: 11 }}
-                        tickFormatter={(valor) => monedaCompacta.format(Number(valor))}
-                      />
-                      <Tooltip
-                        formatter={(valor) => moneda.format(Number(valor))}
-                        contentStyle={{
-                          background: "var(--fondo-tarjeta)",
-                          border: "none",
-                          borderRadius: 10,
-                        }}
-                      />
-                      <Legend />
-                      <Area
-                        type="monotone"
-                        dataKey="cartera"
-                        name="Señal"
-                        stroke="#34c759"
-                        fill="url(#carteraGradient)"
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="mantener"
-                        name="Sin tocar"
-                        stroke="#8e8e93"
-                        fill="url(#mantenerGradient)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <Suspense fallback={<Skeleton className="h-full" />}>
+                    <GraficoSimulacion evolucion={simulacion.evolucion} />
+                  </Suspense>
                 </div>
               )}
               <details className="historical operations-details">
@@ -944,9 +884,16 @@ const IMPACTO = {
   neutral: { titulo: "Efecto incierto", Icono: Minus },
 } as const
 
-export function Noticias({ noticias }: { noticias: NoticiaDatos[] }) {
+export function Noticias({
+  noticias,
+  actualizadoEn,
+}: {
+  noticias: NoticiaDatos[]
+  actualizadoEn?: number
+}) {
   const [filtro, setFiltro] = useState<"importantes" | "todas">("importantes")
-  const [ahora] = useState(() => Date.now())
+  const [abiertoEn] = useState(() => Date.now())
+  const ahora = actualizadoEn ?? abiertoEn
   const animo = animoDelDia(noticias, ahora)
   const filtradas =
     filtro === "importantes" ? noticias.filter((noticia) => noticia.importancia === 3) : noticias
