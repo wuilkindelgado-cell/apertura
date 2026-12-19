@@ -47,6 +47,8 @@ from apertura.simulacion import ejecutar_simulacion
 REGISTRO = logging.getLogger(__name__)
 ZONA_ET = ZoneInfo("America/New_York")
 Momento = Literal["nocturna", "premarket"]
+# Sesiones que se vuelven a calcular cada noche (una semana de mercado).
+DIAS_REPASO = 5
 SERIES = {"VOO": "voo", "ES=F": "es_proxy"}
 
 
@@ -457,6 +459,27 @@ def recalcular_resultados(conn: psycopg.Connection, fecha: date) -> int:
     return ejecucion.registros
 
 
+def ponerse_al_dia(conn: psycopg.Connection, hoy: date, dias: int = DIAS_REPASO) -> int:
+    """Repasa las últimas sesiones: completa las que faltan y corrige dividendos que llegaron tarde.
+
+    Un día antiguo que no se pueda calcular solo se registra; el de ``hoy`` sí es obligatorio.
+    """
+    sesiones = [hoy]
+    while len(sesiones) < dias:
+        sesiones.append(dia_de_mercado_anterior(sesiones[-1]))
+    total = 0
+    for fecha in reversed(sesiones):
+        try:
+            total += recalcular_resultados(conn, fecha)
+            ejecutar_simulacion(conn, fecha)
+        except Exception as error:
+            if fecha == hoy:
+                raise
+            conn.rollback()
+            REGISTRO.warning("No se pudo repasar el resultado del %s: %s", fecha, error)
+    return total
+
+
 def _fecha_argumento(valor: str) -> date:
     try:
         return date.fromisoformat(valor)
@@ -533,8 +556,7 @@ def main(argv: list[str] | None = None) -> int:
                     REGISTRO.warning("No se pudo enviar el aviso premarket: %s", error)
             elif argumentos.comando == "noche":
                 if es_dia_de_mercado(hoy):
-                    recalcular_resultados(conn, hoy)
-                    ejecutar_simulacion(conn, hoy)
+                    ponerse_al_dia(conn, hoy)
                 predecir_todas(conn, "nocturna", siguiente_dia_de_mercado(hoy), forzar=argumentos.forzar)
             elif argumentos.comando == "resultado":
                 recalcular_resultados(conn, argumentos.fecha)

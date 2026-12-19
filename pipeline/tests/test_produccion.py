@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import pytest
 
+from apertura import produccion
 from apertura.calendario_bursatil import (
     dia_de_mercado_anterior,
     es_dia_de_mercado,
@@ -240,3 +241,31 @@ def test_nocturna_falla_si_falta_el_cierre_del_ultimo_dia_de_mercado() -> None:
     with pytest.raises(RuntimeError, match="2026-12-24"):
         verificar_datos_frescos(datos, "nocturna", date(2026, 12, 28))
     verificar_datos_frescos(_datos_minimos([], ["2026-12-24"]), "nocturna", date(2026, 12, 28))
+
+
+def test_ponerse_al_dia_repasa_en_orden_y_solo_exige_el_dia_de_hoy(monkeypatch) -> None:
+    class ConexionFalsa:
+        deshechos = 0
+
+        def rollback(self) -> None:
+            self.deshechos += 1
+
+    conexion = ConexionFalsa()
+    repasadas: list[date] = []
+
+    def recalcular(_conn, fecha: date) -> int:
+        repasadas.append(fecha)
+        if fecha in fallan:
+            raise RuntimeError("sin precio")
+        return 2
+
+    monkeypatch.setattr(produccion, "recalcular_resultados", recalcular)
+    monkeypatch.setattr(produccion, "ejecutar_simulacion", lambda _conn, _fecha: 0)
+    viernes = date(2026, 12, 18)
+    fallan = {date(2026, 12, 15)}
+    assert produccion.ponerse_al_dia(conexion, viernes) == 8
+    assert repasadas == [date(2026, 12, dia) for dia in (14, 15, 16, 17, 18)]
+    assert conexion.deshechos == 1
+    fallan = {viernes}
+    with pytest.raises(RuntimeError, match="sin precio"):
+        produccion.ponerse_al_dia(conexion, viernes)

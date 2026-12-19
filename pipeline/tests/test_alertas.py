@@ -34,7 +34,8 @@ class CursorFalso:
             for alerta in self.conexion.alertas:
                 if alerta["id"] == alerta_id:
                     alerta["activa"] = not bool(desactivar)
-                    alerta["ultima_vez"] = datetime.now(UTC)
+                    # La misma fecha que la fixture ahora: la prueba no depende del reloj real.
+                    alerta["ultima_vez"] = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
             self.resultado = []
         else:
             raise AssertionError(f"Consulta inesperada: {consulta_normalizada}")

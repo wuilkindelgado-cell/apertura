@@ -58,11 +58,13 @@ jobs:
         if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
         working-directory: pipeline
         run: |
+          # Los precios son imprescindibles: si fallan, no se predice.
           uv run python -m apertura.ingesta mercados
-          uv run python -m apertura.ingesta dividendos
-          uv run python -m apertura.ingesta bonos
-          uv run python -m apertura.ingesta subastas
-          uv run python -m apertura.ingesta calendario
+          # Las demás fuentes ayudan, pero la caída de una web ajena no debe dejar sin señal ni resultado.
+          for fuente in dividendos bonos subastas calendario; do
+            uv run python -m apertura.ingesta "$fuente" \
+              || echo "::warning::Falló la fuente secundaria $fuente; se continúa con los datos guardados."
+          done
       - name: Generar predicción nocturna
         if: steps.base.outputs.disponible == 'true' && steps.ventana.outputs.ejecutar == 'true'
         working-directory: pipeline
