@@ -1,0 +1,79 @@
+name: Publicar APK
+
+# Cada cambio de la app en main produce una APK firmada con la misma llave y la publica como
+# «release» de GitHub. El enlace .../releases/latest/download/oraculo.apk siempre baja la última.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/apk.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: app
+    env:
+      VERSION: 1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar la llave de firma
+        id: llave
+        env:
+          LLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$LLAVE" ]; then
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE_BASE64: no se publica la APK (sin la llave no sería actualizable)."
+            echo "hay=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.llave.outputs.hay == 'si'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        if: steps.llave.outputs.hay == 'si'
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+        if: steps.llave.outputs.hay == 'si'
+      - run: npm run android:sync
+        if: steps.llave.outputs.hay == 'si'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_APP_VERSION: ${{ env.VERSION }}
+      - name: Compilar y firmar
+        if: steps.llave.outputs.hay == 'si'
+        working-directory: app/android
+        env:
+          LLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORACULO_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/oraculo.jks"
+          echo "$LLAVE" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$ANDROID_KEYSTORE_FILE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/oraculo.apk"
+      - name: Publicar
+        if: steps.llave.outputs.hay == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "app-v$VERSION" "$RUNNER_TEMP/oraculo.apk" \
+            --title "Oráculo $VERSION" \
+            --notes "Descarga oraculo.apk en el celular Android y ábrelo para instalar o actualizar. Si es la primera vez, Android pedirá permitir instalar apps de esta fuente."

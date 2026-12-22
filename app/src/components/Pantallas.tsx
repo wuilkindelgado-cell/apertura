@@ -28,6 +28,8 @@ import type {
   SimulacionDatos,
 } from "@/lib/datos"
 import { animoDelDia } from "@/lib/datos/animo"
+import { compartirOraculo } from "@/lib/compartir"
+import { ENLACE_WEB, esApp, VERSION_APP } from "@/lib/nativo"
 import { estadoSenal, formatoHoras, primeraMayuscula } from "@/lib/formato"
 import { PrediccionesDia, UltimaSesion } from "@/components/PrediccionesDia"
 import {
@@ -216,7 +218,7 @@ function TarjetaRangoDia({
             Orden límite en {monedaDos.format(rango.precioCompra)} ({conSigno(rango.caidaP20Pct)}{" "}
             bajo la apertura). Se alcanza ~1 de cada 6 días; si no se llena, no compras ese día.
           </p>
-          {!futuro && (
+          {!futuro && !esApp() && (
             <Button
               variant="secondary"
               size="sm"
@@ -1182,6 +1184,7 @@ export function Ajustes({
 }) {
   const [avisos, setAvisos] = useState(datos.avisos)
   const [estadoAviso, setEstadoAviso] = useState<EstadoAvisos>("inactivos")
+  const [mensajeCompartir, setMensajeCompartir] = useState("")
   const [errorAvisos, setErrorAvisos] = useState("")
   const [cambiandoAvisos, setCambiandoAvisos] = useState(false)
   useEffect(() => {
@@ -1294,48 +1297,97 @@ export function Ajustes({
       {estadoAviso === "no-soportado" && (
         <Card className="avisos-card">
           <CardContent>
-            <p>Los avisos todavía no están disponibles en este celular.</p>
+            <p>
+              {esApp()
+                ? "En la app Android los avisos todavía no llegan. Si los quieres, abre Oráculo en Chrome y actívalos allí:"
+                : "Los avisos todavía no están disponibles en este celular."}
+            </p>
+            {esApp() && <a href={ENLACE_WEB}>{ENLACE_WEB.replace("https://", "")}</a>}
           </CardContent>
         </Card>
       )}
       {errorAvisos && <p className="fine-print avisos-error">{errorAvisos}</p>}
-      <Card>
-        <CardContent>
-          {(
-            [
-              ["noticias", "Noticias importantes", "Apenas sale algo que puede mover la bolsa"],
-              ["premarket", "Señal de la mañana", "9:20 a. m. de Nueva York"],
-              ["resultado", "Resultado de la apertura", "9:40 a. m. de Nueva York"],
-              ["nocturna", "Idea para mañana", "4:45 p. m. de Nueva York"],
-            ] as const
-          ).map(([clave, titulo, detalle]) => (
-            <label className="setting" key={clave}>
-              <span>
-                <b>{titulo}</b>
-                <small>{detalle}</small>
-              </span>
-              <Switch
-                checked={avisos[clave]}
-                onCheckedChange={(valor) => actualizar(clave, valor)}
-                aria-label={titulo}
-              />
-            </label>
-          ))}
-        </CardContent>
-      </Card>
-      <AlertasPrecio estadoAviso={estadoAviso} activar={activar} />
+      {estadoAviso !== "no-soportado" && (
+        <Card>
+          <CardContent>
+            {(
+              [
+                ["noticias", "Noticias importantes", "Apenas sale algo que puede mover la bolsa"],
+                ["premarket", "Señal de la mañana", "9:20 a. m. de Nueva York"],
+                ["resultado", "Resultado de la apertura", "9:40 a. m. de Nueva York"],
+                ["nocturna", "Idea para mañana", "4:45 p. m. de Nueva York"],
+              ] as const
+            ).map(([clave, titulo, detalle]) => (
+              <label className="setting" key={clave}>
+                <span>
+                  <b>{titulo}</b>
+                  <small>{detalle}</small>
+                </span>
+                <Switch
+                  checked={avisos[clave]}
+                  onCheckedChange={(valor) => actualizar(clave, valor)}
+                  aria-label={titulo}
+                />
+              </label>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+      {estadoAviso !== "no-soportado" && (
+        <AlertasPrecio estadoAviso={estadoAviso} activar={activar} />
+      )}
       <div className="section-heading">
         <h2>Sobre la app</h2>
       </div>
       <details className="info-details">
         <summary>¿Cómo funciona Oráculo Bursátil?</summary>
         <p>
-          Predice si el VOO o los futuros del S&P 500 abrirán arriba o abajo de su cierre anterior.
+          Cada día de bolsa predice si VOO (y los futuros del S&P 500) abrirán y cerrarán arriba o
+          abajo del cierre anterior.
         </p>
-        <p>La señal sale de cuánto se movieron los futuros durante la noche.</p>
-        <p>En 8 de cada 10 días parecidos, la apertura quedó dentro del rango mostrado.</p>
-        <p>Esto no es asesoría financiera.</p>
+        <p>
+          La apertura sale de cuánto se movieron los futuros durante la noche: cuanto más se
+          movieron, más segura es la señal. El cierre parte de eso y, con la bolsa abierta, de lo
+          que VOO ya lleva ganado o perdido.
+        </p>
+        <p>
+          Si la confianza no llega a 60 %, dice «Sin señal clara»: en las pruebas, esos días
+          acertaba como lanzar una moneda.
+        </p>
+        <p>Es un proyecto educativo. Esto no es asesoría financiera.</p>
       </details>
+      <Card className="share-card">
+        <CardContent>
+          <span>
+            <b>¿Le sirve a alguien más?</b>
+            <small>Comparte Oráculo con un enlace para instalarlo.</small>
+          </span>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void compartirOraculo().then((resultado) => {
+                if (resultado === "copiado") setMensajeCompartir("Enlace copiado.")
+              })
+            }
+          >
+            <Share size={16} aria-hidden="true" /> Compartir
+          </Button>
+          {mensajeCompartir && <small role="status">{mensajeCompartir}</small>}
+        </CardContent>
+      </Card>
+      <Button
+        variant="link"
+        className="ver-bienvenida"
+        onClick={() => {
+          localStorage.removeItem("oraculo:bienvenida:v1")
+          window.location.reload()
+        }}
+      >
+        Ver de nuevo la bienvenida
+      </Button>
+      <p className="fine-print app-version">
+        Versión {VERSION_APP === "dev" ? "web" : VERSION_APP}
+      </p>
       {datos.rol === "admin" && estado && (
         <>
           <div className="section-heading">
