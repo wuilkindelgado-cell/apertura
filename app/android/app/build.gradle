@@ -7,14 +7,18 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def versionCodeCi = (System.getenv("ORACULO_VERSION_CODE") ?: "1") as int
+def llave = System.getenv("ANDROID_KEYSTORE_FILE")
+
 android {
     namespace = "com.apertura.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.apertura.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // El CI pasa el número de compilación: cada APK nueva se instala encima de la anterior.
+        versionCode versionCodeCi
+        versionName "1.${versionCodeCi}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +26,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // La llave vive fuera del repositorio (GitHub Secrets); sin ella la versión release queda sin firmar.
+    signingConfigs {
+        release {
+            if (llave) {
+                storeFile = file(llave)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (llave) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

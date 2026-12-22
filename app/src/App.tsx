@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { App as AppNativa } from "@capacitor/app"
 import {
   IconoAjustes,
   IconoCalendario,
@@ -11,6 +12,8 @@ import { useRegisterSW } from "virtual:pwa-register/react"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorPantalla } from "@/components/ErrorPantalla"
+import { Bienvenida, bienvenidaVista } from "@/components/Bienvenida"
+import { buscarVersionNueva, ENLACE_APK, esApp } from "@/lib/nativo"
 import {
   Agenda,
   Ajustes,
@@ -97,6 +100,26 @@ function App() {
         ? `${pagina}|${rango}`
         : pagina
   const [carga, setCarga] = useState<Carga>()
+  const [verBienvenida, setVerBienvenida] = useState(() => !bienvenidaVista())
+  const [versionNueva, setVersionNueva] = useState<string>()
+  const paginaActual = useRef(pagina)
+
+  useEffect(() => {
+    paginaActual.current = pagina
+  }, [pagina])
+
+  // En la APK: el botón «atrás» de Android vuelve a Hoy y, desde Hoy, cierra la app.
+  useEffect(() => {
+    if (!esApp()) return
+    const escucha = AppNativa.addListener("backButton", () => {
+      if (paginaActual.current !== "hoy") setPagina("hoy")
+      else void AppNativa.exitApp()
+    })
+    void buscarVersionNueva().then(setVersionNueva)
+    return () => {
+      void escucha.then((manejador) => manejador.remove())
+    }
+  }, [])
 
   useEffect(() => {
     if (pagina !== "hoy") return
@@ -237,6 +260,12 @@ function App() {
         {esModoDemo && <small className="demo">Modo demo: datos de ejemplo</small>}
       </header>
       <main id="inicio" className="content">
+        {versionNueva && (
+          <p className="stale-signal pendiente update-app" role="status">
+            Hay una versión nueva de Oráculo ({versionNueva}).{" "}
+            <a href={ENLACE_APK}>Descargar e instalar</a>
+          </p>
+        )}
         {aviso && (
           <p className="stale-signal pendiente" role="status">
             {aviso}
@@ -257,7 +286,9 @@ function App() {
           </button>
         ))}
       </nav>
-      <ActualizacionPwa />
+      {/* En la APK el código viene dentro de la app: el service worker no aplica. */}
+      {!esApp() && <ActualizacionPwa />}
+      {verBienvenida && <Bienvenida alTerminar={() => setVerBienvenida(false)} />}
       <Toaster />
     </div>
   )

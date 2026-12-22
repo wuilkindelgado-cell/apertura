@@ -57,3 +57,6 @@ tags: [referencia]
 | **En vivo** | Tarjeta de Hoy que muestra la última captura de un minuto de VOO mientras la bolsa está abierta. Indica su hora, la variación frente al cierre anterior y, tras el cierre, conserva la última media hora como «Cierre de hoy». |
 | **Confianza de hoy** | Probabilidad que el modelo da a su señal de ese día. Crece con el tamaño del movimiento; se comprobó que coincide con la frecuencia real de aciertos (eso es estar *calibrado*). |
 | **Vencimiento de futuros** | Día en que termina un contrato y el mercado pasa al siguiente (marzo, junio, septiembre y diciembre). El cambio de precio entre contratos no es una subida ni una bajada real. |
+| **APK** | Archivo instalador de una app Android. Se puede pasar por enlace o WhatsApp e instalar sin Google Play. |
+| **Firma (keystore)** | Llave con la que se firma la APK. Android solo deja actualizar una app con otra firmada con la misma llave. |
+| **Release** | Versión publicada en GitHub con sus archivos adjuntos (aquí, `oraculo.apk`). `releases/latest` apunta siempre a la última. |

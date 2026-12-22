@@ -8,7 +8,12 @@ la explica en español, mide su acierto real y simula operaciones con dinero fic
 
 ## Estado
 
-Fase 0 — Diseño. Todavía no hay código.
+En producción: predicción diaria de cómo abre y cómo cierra VOO, web en https://apertura-five.vercel.app y app Android.
+
+**App Android:** la última versión siempre está en
+https://github.com/wuilkindelgado-cell/apertura/releases/latest/download/oraculo.apk
+(al instalarla, el celular pide permitir «instalar apps desconocidas» al navegador o a WhatsApp). La compila y publica
+`.github/workflows/apk.yml` en cada cambio de `app/` (ver ADR-032).
 
 ## Documentación
 

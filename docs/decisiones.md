@@ -336,3 +336,19 @@ fecha: 2026-12-14
 - **Alternativas descartadas:** TanStack Query (una dependencia más para cinco pantallas); una RPC única (ahorraría una
   ronda, pero duplicaría en SQL la lógica de la app).
 - **Consecuencias:** durante un instante pueden verse datos anteriores, siempre con su hora si son viejos.
+
+## ADR-032: APK firmada con una llave fija y publicada en GitHub Releases
+
+- **Fecha:** 2026-12-22 · **Estado:** aceptada
+- **Contexto:** se quiere pasar la app Android a otras personas. La APK de prueba llevaba la firma *debug*, distinta en
+  cada PC: Android rechaza instalar una versión nueva encima de otra con firma diferente, y no había un enlace de descarga.
+- **Decisión:** una llave de firma propia (*keystore*) que vive fuera del repo; en CI llega como secretos
+  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_ALIAS`. `.github/workflows/apk.yml` compila
+  la APK *release* en cada cambio de `app/` en `main` y la sube a una release `app-v1.N`. El enlace
+  `releases/latest/download/oraculo.apk` siempre entrega la última versión. La app consulta la API de releases y avisa si hay una más
+  nueva. En la app nativa: botón atrás de Android, bienvenida de tres pasos, compartir nativo, y los avisos remiten a la web
+  (Web Push no funciona dentro del WebView).
+- **Alternativas descartadas:** Google Play (cuenta de pago de USD 25 y revisión); Firebase App Distribution (exige
+  cuenta y correo de cada persona); avisos nativos con FCM (queda en el issue #13).
+- **Consecuencias:** si se pierde la llave, nadie podrá actualizar encima y habrá que desinstalar y reinstalar. Por eso hay una
+  copia en `C:\Users\nilso\.oraculo\` y conviene guardar otra fuera del PC.

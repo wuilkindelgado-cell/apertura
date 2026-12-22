@@ -1292,3 +1292,100 @@ h2 {
   margin-top: 10px;
   padding-top: 8px;
 }
+
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.welcome-card {
+  width: min(420px, 100%);
+  padding: 28px 24px 20px;
+  border-radius: 28px;
+  background: var(--fondo-tarjeta);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+}
+
+.welcome-card h1 {
+  margin: 14px 0 10px;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.welcome-card p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+  color: var(--texto-secundario);
+}
+
+.welcome-art img {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.welcome-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.welcome-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 18px 0 14px;
+}
+
+.welcome-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--texto-secundario) 40%, transparent);
+  transition: width 200ms ease;
+}
+
+.welcome-dots span.active {
+  width: 22px;
+  background: var(--primary);
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.update-app {
+  margin: 0 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-dots span {
+    transition: none;
+  }
+}
+
+.share-card [data-slot="card-content"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.share-card span small,
+.app-version {
+  display: block;
+  color: var(--texto-secundario);
+}
+
+.app-version {
+  text-align: center;
+  margin-top: 4px;
+}
